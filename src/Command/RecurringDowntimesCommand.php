@@ -23,12 +23,6 @@
 //     License agreement and license key will be shipped with the order
 //     confirmation.
 
-// 2.
-//	If you purchased an openITCOCKPIT Enterprise Edition you can use this file
-//	under the terms of the openITCOCKPIT Enterprise Edition license agreement.
-//	License agreement and license key will be shipped with the order
-//	confirmation.
-
 declare(strict_types=1);
 
 namespace App\Command;
@@ -151,10 +145,14 @@ class RecurringDowntimesCommand extends Command implements CronjobInterface {
     }
 
     /**
-     * I will check whether the given $systemdowntime is already scheduled by searching entries in
+     * I Will check today's occurrence of the given $systemdowntime is already scheduled by searching
+     * the scheduled downtimes of Statusengine. Service downtimes are looked up in the service table,
+     * all other types (host, hostgroup, node, satellite) are set on hosts and therefore looked up in the host table.
+     *
      * @param Systemdowntime $systemdowntime
      * @return bool
-     * @see StatusengineHostScheduleddowntimesTable and @see StatusengineServiceScheduleddowntimesTable
+     * @see StatusengineHostScheduleddowntimesTable::checkIfRecurringDowntimeWasScheduled()
+     * @see StatusengineServiceScheduleddowntimesTable::checkIfRecurringDowntimeWasScheduled()
      */
     private function isDowntimeScheduled(Systemdowntime $systemdowntime): bool {
         switch ((int)$systemdowntime->get('objecttype_id')) {
@@ -176,7 +174,6 @@ class RecurringDowntimesCommand extends Command implements CronjobInterface {
      */
     private function scheduleDowntime(Systemdowntime $systemdowntime): void {
         if ($this->isDowntimeScheduled($systemdowntime)) {
-
             return;
         }
         switch ((int)$systemdowntime->get('objecttype_id')) {

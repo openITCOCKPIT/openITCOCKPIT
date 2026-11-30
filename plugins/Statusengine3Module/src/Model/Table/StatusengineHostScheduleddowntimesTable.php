@@ -92,7 +92,7 @@ class StatusengineHostScheduleddowntimesTable extends Table {
         $this
             ->unhydratedFind()
             ->where([
-                'comment' => sprintf('AUTO[%s]: %s', $systemdowntime->id, $systemdowntime->comment)
+                'comment_data' => sprintf('AUTO[%s]: %s', $systemdowntime->id, $systemdowntime->comment)
             ])
             ->all()
             ->toArray()

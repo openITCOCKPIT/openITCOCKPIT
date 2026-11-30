@@ -237,6 +237,18 @@ class AppController extends Controller {
         return false;
     }
 
+    /**
+     * Ensures that a user has read permissions to the given containerId
+     * @param int $containerId
+     * @return bool
+     */
+    protected function isReadableContainer(int $containerId): bool {
+        if ($containerId <= 0) {
+            return false;
+        }
+
+        return $this->allowedByContainerId($containerId, false);
+    }
 
     /**
      * @return bool

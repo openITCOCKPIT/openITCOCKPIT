@@ -22,7 +22,6 @@
 //     under the terms of the openITCOCKPIT Enterprise Edition license agreement.
 //     License agreement and license key will be shipped with the order
 //     confirmation.
-//
 
 // 2.
 //	If you purchased an openITCOCKPIT Enterprise Edition you can use this file
@@ -3450,11 +3449,15 @@ class ServicesController extends AppController {
         if ($this->request->is('post')) {
             // ITC-2124
             $selected = $this->request->getData('selected');
-            $containerId = $this->request->getData('containerId');
+            $containerId = (int)$this->request->getData('containerId');
         } else {
             // Keep the API stable for GET
             $selected = $this->request->getQuery('selected');
-            $containerId = $this->request->getQuery('containerId');
+            $containerId = (int)$this->request->getQuery('containerId');
+        }
+        if (!$this->isReadableContainer($containerId)) {
+            $this->render403();
+            return;
         }
 
         $ServiceFilter = new ServiceFilter($this->request);
@@ -3463,7 +3466,7 @@ class ServicesController extends AppController {
 
         /** @var ContainersTable $ContainersTable */
         $ContainersTable = TableRegistry::getTableLocator()->get('Containers');
-        if ($containerId == ROOT_CONTAINER) {
+        if ($containerId === ROOT_CONTAINER && $this->hasRootPrivileges) {
             //Don't panic! Only root users can edit /root objects ;)
             //So no loss of selected hosts/host templates
             $containerIds = $ContainersTable->resolveChildrenOfContainerIds(ROOT_CONTAINER, true);

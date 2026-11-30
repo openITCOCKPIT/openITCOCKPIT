@@ -169,7 +169,6 @@ class RecurringDowntimesCommand extends Command implements CronjobInterface {
                 /* Was macht die GUI hier, welche OPtionen habe ich? Mus sich beides prüfen? */
             case OBJECT_HOSTGROUP: // Missing Link? Hostgroup Downtimes are put on the hosts of the hostgroup, so we can only check if the downtime is scheduled for the host?
                 return $this->statusengineHostScheduleddowntimesTable->checkIfRecurringDowntimeWasScheduled($systemdowntime);
-                break;
             default:
                 return false;
         }

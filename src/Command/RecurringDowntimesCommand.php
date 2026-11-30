@@ -178,30 +178,29 @@ class RecurringDowntimesCommand extends Command implements CronjobInterface {
      */
     private function scheduleDowntime(Systemdowntime $systemdowntime): void {
         if ($this->isDowntimeScheduled($systemdowntime)) {
-            $this->io->warning("Recurring downtime with ID {$systemdowntime->get('id')} is already scheduled. Skipping...");
+
             return;
         }
-        $this->io->warning("Recurring downtime with ID {$systemdowntime->get('id')} Will be scheduled now...");
         switch ((int)$systemdowntime->get('objecttype_id')) {
             case OBJECT_HOST:
                 $this->setHostDowntime($systemdowntime);
-                break;
+                return;
 
             case OBJECT_HOSTGROUP:
                 $this->setHostgroupDowntime($systemdowntime);
-                break;
+                return;
 
             case OBJECT_SERVICE:
                 $this->setServiceDowntime($systemdowntime);
-                break;
+                return;
 
             case OBJECT_NODE:
                 $this->setNodeDowntime($systemdowntime);
-                break;
+                return;
 
             case OBJECT_SATELLITE:
                 $this->setSatelliteDowntime($systemdowntime);
-                break;
+                return;
         }
     }
 

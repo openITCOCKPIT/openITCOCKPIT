@@ -132,33 +132,21 @@ class RecurringDowntimesCommand extends Command implements CronjobInterface {
             //Example: Today is the 5 day of month and this is a monday
             if ($systemdowntime->hasWeekdays() && $systemdowntime->hasDayOfMonth()) {
                 if (in_array($currentWeekday, $systemdowntime->getWeekdays(), true) && in_array($currentdayOfMonth, $systemdowntime->getDayOfMonth(), true)) {
-
-                    //Checking if the downtime is allready set in nagios
-                    if ($this->isDowntimeScheduled($systemdowntime)) {
-                        $this->scheduleDowntime($systemdowntime);
-                    }
+                    $this->scheduleDowntime($systemdowntime);
                 }
             }
 
             //Example: today is monday
             if ($systemdowntime->hasWeekdays() && !$systemdowntime->hasDayOfMonth()) {
                 if (in_array($currentWeekday, $systemdowntime->getWeekdays(), true)) {
-
-                    //Checking if the downtime is allready set in nagios
-                    if ($this->isDowntimeScheduled($systemdowntime)) {
-                        $this->scheduleDowntime($systemdowntime);
-                    }
+                    $this->scheduleDowntime($systemdowntime);
                 }
             }
 
             //Example: today the 6 or 10 or 30 day of the current month
             if ($systemdowntime->hasDayOfMonth() && !$systemdowntime->hasWeekdays()) {
                 if (in_array($currentdayOfMonth, $systemdowntime->getDayOfMonth(), true)) {
-
-                    //Checking if the downtime is allready set in nagios
-                    if ($this->isDowntimeScheduled($systemdowntime)) {
-                        $this->scheduleDowntime($systemdowntime);
-                    }
+                    $this->scheduleDowntime($systemdowntime);
                 }
             }
         }
@@ -192,6 +180,11 @@ class RecurringDowntimesCommand extends Command implements CronjobInterface {
      * @return void
      */
     private function scheduleDowntime(Systemdowntime $systemdowntime): void {
+        if ($this->isDowntimeScheduled($systemdowntime)) {
+            $this->io->warning("Recurring downtime with ID {$systemdowntime->get('id')} is already scheduled. Skipping...");
+            return;
+        }
+        $this->io->warning("Recurring downtime with ID {$systemdowntime->get('id')} Will be scheduled now...");
         switch ((int)$systemdowntime->get('objecttype_id')) {
             case OBJECT_HOST:
                 $this->setHostDowntime($systemdowntime);

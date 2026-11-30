@@ -2346,17 +2346,22 @@ class ServicesController extends AppController {
         if (!$this->isAngularJsRequest()) {
             throw new MethodNotAllowedException();
         }
-        $containerId = $this->request->getQuery('containerId', 0);
+        $containerId = (int)$this->request->getQuery('containerId', 0);
         $selected = $this->request->getQuery('selected');
         $ServiceFilter = new ServiceFilter($this->request);
         $recursive = $this->request->getQuery('recursive', false) === 'true';
         $containerIds = [ROOT_CONTAINER, $containerId];
 
+        if (!$this->isReadableContainer($containerId)) {
+            $this->render403();
+            return;
+        }
+
         /** @var ContainersTable $ContainersTable */
         $ContainersTable = TableRegistry::getTableLocator()->get('Containers');
 
         if ($recursive === false) {
-            if ($containerId == ROOT_CONTAINER) {
+            if ($containerId === ROOT_CONTAINER && $this->hasRootPrivileges) {
                 //Don't panic! Only root users can edit /root objects ;)
                 //So no loss of selected hosts/host templates
                 $containerIds = $ContainersTable->resolveChildrenOfContainerIds(ROOT_CONTAINER, true);

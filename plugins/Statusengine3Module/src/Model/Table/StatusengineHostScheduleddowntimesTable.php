@@ -88,14 +88,9 @@ class StatusengineHostScheduleddowntimesTable extends Table {
     }
 
     public function checkIfRecurringDowntimeWasScheduled(Systemdowntime $systemdowntime): bool {
-        return !empty(
-        $this
-            ->unhydratedFind()
-            ->where([
-                'comment_data' => sprintf('AUTO[%s]: %s', $systemdowntime->id, $systemdowntime->comment)
-            ])
-            ->all()
-            ->toArray()
-        );
+        return $this->exists([
+            'comment_data'         => $systemdowntime->getRecurringDowntimeComment(),
+            'scheduled_start_time' => $systemdowntime->getScheduledStartTime()
+        ]);
     }
 }

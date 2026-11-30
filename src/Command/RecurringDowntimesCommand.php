@@ -48,7 +48,6 @@ use Cake\Core\Plugin;
 use Cake\Datasource\Exception\RecordNotFoundException;
 use Cake\ORM\TableRegistry;
 use Cake\Utility\Hash;
-use DistributeModule\Model\Table\SatellitesTable;
 use itnovum\openITCOCKPIT\Core\Interfaces\CronjobInterface;
 use Statusengine3Module\Model\Table\StatusengineHostScheduleddowntimesTable;
 use Statusengine3Module\Model\Table\StatusengineServiceScheduleddowntimesTable;
@@ -57,7 +56,6 @@ use Statusengine3Module\Model\Table\StatusengineServiceScheduleddowntimesTable;
  * RecurringDowntimes command.
  */
 class RecurringDowntimesCommand extends Command implements CronjobInterface {
-    private SatellitesTable $satellitesTable;
     private ContainersTable $containersTable;
     private ServicesTable $servicesTable;
     private HostgroupsTable $hostgroupsTable;
@@ -321,7 +319,8 @@ class RecurringDowntimesCommand extends Command implements CronjobInterface {
         if (!Plugin::isLoaded('DistributeModule')) {
             return;
         }
-        if (!$this->satellitesTable->existsById($systemdowntime->get('object_id'))) {
+        $satellitesTable = TableRegistry::getTableLocator()->get('DistributeModule.Satellites');
+        if (!$satellitesTable->existsById($systemdowntime->get('object_id'))) {
             $this->systemdowntimesTable->delete($systemdowntime);
             return;
         }

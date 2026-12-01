@@ -747,10 +747,7 @@ class HosttemplatesController extends AppController {
         $this->viewBuilder()->setOption('serialize', ['hosttemplatecommandargumentvalues']);
     }
 
-    /**
-     * @param int|null $containerId
-     */
-    public function loadHosttemplates($containerId = null) {
+    public function loadHosttemplates() {
         if (!$this->isAngularJsRequest()) {
             throw new MethodNotAllowedException();
         }

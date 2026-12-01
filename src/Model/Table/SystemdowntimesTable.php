@@ -676,7 +676,7 @@ class SystemdowntimesTable extends Table {
     /**
      * @return Systemdowntime[]
      */
-    public function getRecurringDowntimesForCronjob() {
+    public function getRecurringDowntimesForCronjob(): array {
         return $this->find()
             ->all()->toArray();
     }

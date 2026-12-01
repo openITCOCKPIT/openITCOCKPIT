@@ -112,35 +112,11 @@ class RecurringDowntimesCommand extends Command implements CronjobInterface {
         $systemdowntimes = $this->systemdowntimesTable->getRecurringDowntimesForCronjob();
 
         foreach ($systemdowntimes as $systemdowntime) {
-            //Skip downtime if scheduled end time is in the past
-            if ($systemdowntime->isTimestampInThePast($systemdowntime->getScheduledEndTime())) {
+            if (!$systemdowntime->isDueToday()) {
                 continue;
             }
 
-            /** @var \App\Model\Entity\Systemdowntime $systemdowntime */
-            $currentWeekday = date('N');
-            $currentdayOfMonth = date('j');
-
-            //Example: Today is the 5 day of month and this is a monday
-            if ($systemdowntime->hasWeekdays() && $systemdowntime->hasDayOfMonth()) {
-                if (in_array($currentWeekday, $systemdowntime->getWeekdays(), true) && in_array($currentdayOfMonth, $systemdowntime->getDayOfMonth(), true)) {
-                    $this->scheduleDowntime($systemdowntime);
-                }
-            }
-
-            //Example: today is monday
-            if ($systemdowntime->hasWeekdays() && !$systemdowntime->hasDayOfMonth()) {
-                if (in_array($currentWeekday, $systemdowntime->getWeekdays(), true)) {
-                    $this->scheduleDowntime($systemdowntime);
-                }
-            }
-
-            //Example: today the 6 or 10 or 30 day of the current month
-            if ($systemdowntime->hasDayOfMonth() && !$systemdowntime->hasWeekdays()) {
-                if (in_array($currentdayOfMonth, $systemdowntime->getDayOfMonth(), true)) {
-                    $this->scheduleDowntime($systemdowntime);
-                }
-            }
+            $this->scheduleDowntime($systemdowntime);
         }
     }
 

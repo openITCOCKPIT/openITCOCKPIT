@@ -515,7 +515,7 @@ class AclDependencies {
         $this
             ->dependency('Servicetemplategroups', 'index', 'Servicetemplategroups', 'loadServicetemplatesByContainerId')
             ->dependency('Servicetemplategroups', 'index', 'Servicetemplategroups', 'view')
-            ->dependency('Servicetemplategroups', 'index', 'Servicetemplategroups', 'allocateToMatchingHostgroup')
+            ->dependency('Servicetemplategroups', 'allocateToHostgroup', 'Servicetemplategroups', 'allocateToMatchingHostgroup')
             ->dependency('Servicetemplategroups', 'index', 'Servicetemplategroups', 'loadServicetemplategroupsByString')
             ->dependency('Servicetemplategroups', 'index', 'Servicetemplategroups', 'loadHostgroupsByString')
             ->dependency('Servicetemplategroups', 'index', 'Servicetemplategroups', 'listToCsv')

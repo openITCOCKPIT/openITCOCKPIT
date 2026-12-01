@@ -22,7 +22,6 @@
 //     under the terms of the openITCOCKPIT Enterprise Edition license agreement.
 //     License agreement and license key will be shipped with the order
 //     confirmation.
-//
 
 // 2.
 //	If you purchased an openITCOCKPIT Enterprise Edition you can use this file
@@ -45,7 +44,6 @@ use App\Model\Table\ServicegroupsTable;
 use App\Model\Table\ServicesTable;
 use App\Model\Table\ServicetemplatesTable;
 use Cake\Cache\Cache;
-use Cake\Http\Exception\BadRequestException;
 use Cake\Http\Exception\MethodNotAllowedException;
 use Cake\Http\Exception\NotFoundException;
 use Cake\Http\ServerRequest;
@@ -404,9 +402,9 @@ class ServicegroupsController extends AppController {
                 $serviceIds
             ));
 
-            $containerId = $servicegroup['Servicegroup']['container']['parent_id'];
+            $containerId = (int)$servicegroup['Servicegroup']['container']['parent_id'];
 
-            if ($containerId == ROOT_CONTAINER) {
+            if ($containerId === ROOT_CONTAINER && $this->hasRootPrivileges) {
                 //Don't panic! Only root users can edit /root objects ;)
                 //So no loss of selected services/service templates
                 $containerIds = $ContainersTable->resolveChildrenOfContainerIds(ROOT_CONTAINER, true, [
@@ -887,12 +885,17 @@ class ServicegroupsController extends AppController {
 
         if ($this->request->is('post')) {
             // ITC-2124
-            $containerId = $this->request->getData('containerId');
+            $containerId = (int)$this->request->getData('containerId');
             $selected = $this->request->getData('selected');
         } else {
             // Keep the API stable for GET
             $selected = $this->request->getQuery('selected');
-            $containerId = $this->request->getQuery('containerId');
+            $containerId = (int)$this->request->getQuery('containerId');
+        }
+
+        if (!$this->isReadableContainer($containerId)) {
+            $this->render403();
+            return;
         }
 
         $ServiceFilter = new ServiceFilter($this->request);
@@ -902,7 +905,7 @@ class ServicegroupsController extends AppController {
         /** @var ServicesTable $ServicesTable */
         $ServicesTable = TableRegistry::getTableLocator()->get('Services');
 
-        if ($containerId == ROOT_CONTAINER) {
+        if ($containerId === ROOT_CONTAINER && $this->hasRootPrivileges) {
             //Don't panic! Only root users can edit /root objects ;)
             //So no loss of selected hosts/host templates
             $containerIds = $ContainersTable->resolveChildrenOfContainerIds(ROOT_CONTAINER, true, [
@@ -936,12 +939,17 @@ class ServicegroupsController extends AppController {
 
         if ($this->request->is('post')) {
             // ITC-2124
-            $containerId = $this->request->getData('containerId');
+            $containerId = (int)$this->request->getData('containerId');
             $selected = $this->request->getData('selected');
         } else {
             // Keep the API stable for GET
             $selected = $this->request->getQuery('selected');
-            $containerId = $this->request->getQuery('containerId');
+            $containerId = (int)$this->request->getQuery('containerId');
+        }
+
+        if (!$this->isReadableContainer($containerId)) {
+            $this->render403();
+            return;
         }
 
         $ServiceFilter = new ServiceFilter($this->request);
@@ -951,7 +959,7 @@ class ServicegroupsController extends AppController {
         /** @var ServicesTable $ServicesTable */
         $ServicesTable = TableRegistry::getTableLocator()->get('Services');
 
-        if ($containerId == ROOT_CONTAINER) {
+        if ($containerId === ROOT_CONTAINER && $this->hasRootPrivileges) {
             //Don't panic! Only root users can edit /root objects ;)
             //So no loss of selected hosts/host templates
             $containerIds = $ContainersTable->resolveChildrenOfContainerIds(ROOT_CONTAINER, true, [
@@ -1004,17 +1012,19 @@ class ServicegroupsController extends AppController {
         $this->viewBuilder()->setOption('serialize', ['services']);
     }
 
-    /**
-     * @param int|null $containerId
-     */
-    public function loadServicetemplates($containerId = null) {
+    public function loadServicetemplates() {
         if (!$this->isAngularJsRequest()) {
             throw new MethodNotAllowedException();
         }
 
-        $containerId = $this->request->getQuery('containerId');
+        $containerId = (int)$this->request->getQuery('containerId');
         $selected = $this->request->getQuery('selected');
         $ServicetemplateFilter = new ServicetemplateFilter($this->request);
+
+        if (!$this->isReadableContainer($containerId)) {
+            $this->render403();
+            return;
+        }
 
         /** @var ContainersTable $ContainersTable */
         $ContainersTable = TableRegistry::getTableLocator()->get('Containers');
@@ -1193,23 +1203,22 @@ class ServicegroupsController extends AppController {
         /** @var ServicegroupsTable $ServicegroupsTable */
         $ServicegroupsTable = TableRegistry::getTableLocator()->get('Servicegroups');
 
-        $containerId = $this->request->getQuery('containerId');
-        $resolveContainerIds = $this->request->getQuery('resolveContainerIds', false);
+        $containerId = (int)$this->request->getQuery('containerId');
+        $resolveContainerIds = $this->request->getQuery('resolveContainerIds', false) === 'true';
 
-        if (!is_numeric($containerId)) {
-            throw new BadRequestException('containerId is missing or not numeric');
+        if (!$this->isReadableContainer($containerId)) {
+            $this->render403();
+            return;
+        }
+
+        if (!$ContainersTable->existsById($containerId)) {
+            throw new NotFoundException(__('Invalid container'));
         }
 
         $containerIds = [ROOT_CONTAINER, $containerId];
-        if ($containerId == ROOT_CONTAINER) {
-            $containerIds = $ContainersTable->resolveChildrenOfContainerIds(ROOT_CONTAINER, true, [
-                CT_GLOBAL,
-                CT_TENANT,
-                CT_LOCATION,
-                CT_NODE
-            ]);
-        } else if ($containerId !== ROOT_CONTAINER && $resolveContainerIds) {
-            $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerId, true, [
+        if ($resolveContainerIds) {
+            $resolveRoot = ($containerId === ROOT_CONTAINER && $this->hasRootPrivileges);
+            $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerId, $resolveRoot, [
                 CT_GLOBAL,
                 CT_TENANT,
                 CT_LOCATION,
@@ -1257,11 +1266,18 @@ class ServicegroupsController extends AppController {
         $ServicegroupsTable = TableRegistry::getTableLocator()->get('Servicegroups');
 
         $selected = $this->request->getQuery('selected');
-        $containerId = $this->request->getQuery('containerId');
+        $containerId = (int)$this->request->getQuery('containerId');
+
+        if (!$this->isReadableContainer($containerId)) {
+            $this->render403();
+            return;
+        }
+
+        $resolveRoot = ($containerId === ROOT_CONTAINER && $this->hasRootPrivileges);
 
         /** @var ContainersTable $ContainersTable */
         $ContainersTable = TableRegistry::getTableLocator()->get('Containers');
-        $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerId, true, [
+        $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerId, $resolveRoot, [
             CT_GLOBAL,
             CT_TENANT,
             CT_LOCATION,

@@ -1199,7 +1199,7 @@ class HostgroupsController extends AppController {
 
         $containerId = (int)$this->request->getQuery('containerId');
         $HostgroupFilter = new HostgroupFilter($this->request);
-        $resolveContainerIds = $this->request->getQuery('resolveContainerIds', false);
+        $resolveContainerIds = $this->request->getQuery('resolveContainerIds', false) === 'true';
 
         if (!$this->isReadableContainer($containerId)) {
             $this->render403();
@@ -1211,33 +1211,23 @@ class HostgroupsController extends AppController {
         /** @var HostgroupsTable $HostgroupsTable */
         $HostgroupsTable = TableRegistry::getTableLocator()->get('Hostgroups');
 
-        if ($containerId === ROOT_CONTAINER && $this->hasRootPrivileges) {
-            $containerIds = $ContainersTable->resolveChildrenOfContainerIds(ROOT_CONTAINER, true, [
+        if (!$ContainersTable->existsById($containerId)) {
+            throw new NotFoundException(__('Invalid container'));
+        }
+
+        $containerIds = [ROOT_CONTAINER, $containerId];
+        if ($resolveContainerIds) {
+            $resolveRoot = ($containerId === ROOT_CONTAINER && $this->hasRootPrivileges);
+            $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerId, $resolveRoot, [
                 CT_GLOBAL,
                 CT_TENANT,
                 CT_LOCATION,
                 CT_NODE
             ]);
-        } else {
-            if ($resolveContainerIds && ($containerId !== ROOT_CONTAINER)) {
-                $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerId, true, [
-                    CT_GLOBAL,
-                    CT_TENANT,
-                    CT_LOCATION,
-                    CT_NODE
-                ]);
-                $containerIds = array_merge($containerIds, [ROOT_CONTAINER, $containerId]);
-            } else {
-                $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerId, false, [
-                    CT_GLOBAL,
-                    CT_TENANT,
-                    CT_LOCATION,
-                    CT_NODE
-                ]);
-            }
+            $containerIds = array_merge($containerIds, [ROOT_CONTAINER, $containerId]);
         }
-        $containerIds = array_unique($containerIds);
 
+        $containerIds = array_unique($containerIds);
         $HostgroupCondition = new HostgroupConditions($HostgroupFilter->indexFilter());
         $HostgroupCondition->setContainerIds($containerIds);
 

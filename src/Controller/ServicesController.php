@@ -2350,7 +2350,6 @@ class ServicesController extends AppController {
         $selected = $this->request->getQuery('selected');
         $ServiceFilter = new ServiceFilter($this->request);
         $recursive = $this->request->getQuery('recursive', false) === 'true';
-        $containerIds = [ROOT_CONTAINER, $containerId];
 
         if (!$this->isReadableContainer($containerId)) {
             $this->render403();
@@ -2360,17 +2359,10 @@ class ServicesController extends AppController {
         /** @var ContainersTable $ContainersTable */
         $ContainersTable = TableRegistry::getTableLocator()->get('Containers');
 
-        if ($recursive === false) {
-            if ($containerId === ROOT_CONTAINER && $this->hasRootPrivileges) {
-                //Don't panic! Only root users can edit /root objects ;)
-                //So no loss of selected hosts/host templates
-                $containerIds = $ContainersTable->resolveChildrenOfContainerIds(ROOT_CONTAINER, true);
-            }
-        } else {
-            //Also include child containers
-            if ($containerId != ROOT_CONTAINER) {
-                $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerId, false);
-            }
+        $containerIds = [ROOT_CONTAINER, $containerId];
+        if ($recursive) {
+            $resolveRoot = ($containerId === ROOT_CONTAINER && $this->hasRootPrivileges);
+            $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerId, $resolveRoot);
         }
 
         $ServiceCondition = new ServiceConditions($ServiceFilter->indexFilter());

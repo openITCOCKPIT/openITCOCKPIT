@@ -38,10 +38,10 @@ use App\Model\Entity\Changelog;
 use App\Model\Entity\User;
 use Authentication\PasswordHasher\DefaultPasswordHasher;
 use Cake\Database\Query;
-use Cake\ORM\Query\SelectQuery;
 use Cake\Datasource\EntityInterface;
 use Cake\Event\Event;
 use Cake\Log\Log;
+use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\ORM\TableRegistry;
@@ -1192,112 +1192,6 @@ class UsersTable extends Table {
             return [];
         }
         return $query->first();
-    }
-
-    /**
-     * This method is used to fetch all users that needs to be
-     * deleted if a Container/Node gets deleted.
-     *
-     * @param $containerIds
-     * @return array
-     */
-    public function getUsersToDeleteByContainerIds($containerIds) {
-        if (!is_array($containerIds)) {
-            $containerIds = [$containerIds];
-        }
-
-        //Get all user ids where container assigned are made directly at the user
-        $query = $this->unhydratedFind()
-            ->select([
-                'Users.id'
-            ])
-            ->matching('Containers')
-            ->groupBy([
-                'Users.id'
-            ]);
-
-        if (!empty($containerIds)) {
-            $query->where([
-                'ContainersUsersMemberships.container_id IN' => $containerIds
-            ]);
-        }
-
-        $userIds = Hash::extract($query->toArray(), '{n}.id');
-
-        //Get all user ids where container assigned are made through an user container role
-        $query = $this->unhydratedFind()
-            ->select([
-                'Users.id'
-            ])
-            ->matching('Usercontainerroles.Containers')
-            ->groupBy([
-                'Users.id'
-            ]);
-
-        if (!empty($containerIds)) {
-            $query->where([
-                'Containers.id IN' => $containerIds
-            ]);
-        }
-
-        $userIdsThroughContainerRoles = Hash::extract($query->toArray(), '{n}.id');
-
-        $userIds = array_unique(array_merge($userIds, $userIdsThroughContainerRoles));
-        if (empty($userIds)) {
-            return [];
-        }
-
-        $query = $this->find()
-            ->where([
-                'Users.id IN' => $userIds
-            ])
-            ->groupBy([
-                'Users.id'
-            ])
-            ->contain([
-                'Containers',
-                'Usercontainerroles' => [
-                    'Containers'
-                ]
-            ])
-            ->all();
-
-        $users = $query->toArray();
-        if ($users === null) {
-            return [];
-        }
-
-        $userToDelete = [];
-        foreach ($users as $user) {
-            /** @var User $user */
-            $containerWithWritePermissionByUserContainerRoles = Hash::extract(
-                $user['usercontainerroles'],
-                '{n}.containers.{n}._joinData.container_id'
-            );
-
-            $container = Hash::extract(
-                $user['containers'],
-                '{n}.id'
-            );
-
-            $containers = array_unique(array_merge($container, $containerWithWritePermissionByUserContainerRoles));
-
-            foreach ($containerIds as $containerId) {
-                foreach ($containers as $index => $containerId) {
-                    //Remove the container, which should get deleted, from the user assigned containers.
-                    if ((int)$containerId === (int)$containerId) {
-                        unset($containers[$index]);
-                    }
-                }
-            }
-
-            if (empty($containers)) {
-                //User has no containers anymore - delete this user
-                $userToDelete[] = $user;
-            }
-        }
-
-        return $userToDelete;
     }
 
     /**

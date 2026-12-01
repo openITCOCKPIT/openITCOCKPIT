@@ -1264,8 +1264,10 @@ class ContainersTable extends Table {
      * See https://github.com/openITCOCKPIT/openITCOCKPIT/pull/1377/files?diff=split&w=0 how to restore <= 4.4.1 behavior
      */
     public function resolveContainerIdForGroupPermissions($containerId): array {
+        $containerId = (int)$containerId;
+
         $visibleContainerIds = [$containerId];
-        if ($containerId == ROOT_CONTAINER) {
+        if ($containerId === ROOT_CONTAINER) {
             return $visibleContainerIds;
         }
         $visibleContainerIds = $this->resolveChildrenOfContainerIds(

@@ -3900,7 +3900,7 @@ class HostsController extends AppController {
 
         $containerId = $this->request->getQuery('containerId');
         $selected = $this->request->getQuery('selected');
-        $resolveContainerIds = $this->request->getQuery('resolveContainerIds', false);
+        $resolveContainerIds = $this->request->getQuery('resolveContainerIds', false) === 'true';
 
         /** @var HostsTable $HostsTable */
         $HostsTable = TableRegistry::getTableLocator()->get('Hosts');

@@ -3298,7 +3298,7 @@ class ServicesController extends AppController {
 
         $selected = $this->request->getQuery('selected');
         $containerId = $this->request->getQuery('containerId');
-        $resolveContainerIds = $this->request->getQuery('resolveContainerIds', false);
+        $resolveContainerIds = $this->request->getQuery('resolveContainerIds', false) === 'true';
 
         if (empty($containerId)) {
             $containerId = $this->MY_RIGHTS;
@@ -3354,8 +3354,8 @@ class ServicesController extends AppController {
 
         $selected = $this->request->getQuery('selected');
         $containerId = $this->request->getQuery('containerId');
-        $resolveContainerIds = $this->request->getQuery('resolveContainerIds', false);
-        $withCheckValues = $this->request->getQuery('withCheckValues', false); // to get check_period, max_check_attempts and retry_interval
+        $resolveContainerIds = $this->request->getQuery('resolveContainerIds', false) === 'true';
+        $withCheckValues = $this->request->getQuery('withCheckValues', false) === 'true'; // to get check_period, max_check_attempts and retry_interval
 
         if (empty($containerId)) {
             $containerId = $this->MY_RIGHTS;

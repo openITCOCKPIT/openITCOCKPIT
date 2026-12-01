@@ -1062,6 +1062,12 @@ class UsersController extends AppController {
             //Missing parameter in URL
             $containerId = ROOT_CONTAINER;
         }
+
+        if (!$this->isReadableContainer($containerId)) {
+            $this->render403();
+            return;
+        }
+
         $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerId);
         $users = Api::makeItJavaScriptAble(
             $UsersTable->getUsersByContainerIds($containerIds, 'list')

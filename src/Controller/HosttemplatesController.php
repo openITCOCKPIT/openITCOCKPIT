@@ -124,7 +124,7 @@ class HosttemplatesController extends AppController {
         ]);
 
 
-        if (!$this->allowedByContainerId($hosttemplate['Container']['id'])) {
+        if (!$this->allowedByContainerId($hosttemplate['Container']['id'], false)) {
             throw new ForbiddenException('403 Forbidden');
         }
 
@@ -132,11 +132,7 @@ class HosttemplatesController extends AppController {
         $this->viewBuilder()->setOption('serialize', ['hosttemplate']);
     }
 
-    /**
-     * @param null|int $hosttemplatetype_id
-     * @todo $hosttemplatetype_id as request parameter ???
-     */
-    public function add($hosttemplatetype_id = null) {
+    public function add() {
         if (!$this->isApiRequest()) {
             throw new \Cake\Http\Exception\MethodNotAllowedException();
         }
@@ -156,6 +152,11 @@ class HosttemplatesController extends AppController {
             $hosttemplate = $HosttemplatesTable->newEmptyEntity();
             $hosttemplate = $HosttemplatesTable->patchEntity($hosttemplate, $this->request->getData('Hosttemplate'));
             $hosttemplate->set('uuid', UUID::v4());
+
+            if (!$this->allowedByContainerId($hosttemplate->container_id)) {
+                $this->render403();
+                return;
+            }
 
             $User = new User($this->getUser());
             $requestData = $this->request->getData();
@@ -182,9 +183,8 @@ class HosttemplatesController extends AppController {
 
     /**
      * @param null|int $id
-     * @param null|int $hosttemplatetype_id
      */
-    public function edit($id = null, $hosttemplatetype_id = null) {
+    public function edit($id = null) {
         if (!$this->isApiRequest()) {
             throw new \Cake\Http\Exception\MethodNotAllowedException();
         }
@@ -501,6 +501,13 @@ class HosttemplatesController extends AppController {
             throw new MethodNotAllowedException();
         }
 
+        $container_id = (int)$container_id;
+
+        if (!$this->isReadableContainer($container_id)) {
+            $this->render403();
+            return;
+        }
+
         /** @var ContainersTable $ContainersTable */
         $ContainersTable = TableRegistry::getTableLocator()->get('Containers');
         /** @var ContactsTable $ContactsTable */
@@ -528,9 +535,10 @@ class HosttemplatesController extends AppController {
         $contactgroups = $ContactgroupsTable->getContactgroupsByContainerId($containerIds, 'list', 'id');
         $contactgroups = Api::makeItJavaScriptAble($contactgroups);
 
-        if ($container_id == ROOT_CONTAINER) {
+        if ($container_id === ROOT_CONTAINER && $this->hasRootPrivileges) {
             // ITC-2819
             // Hosts in the /root container can be a member of any host group
+            // Host templates of /root can only be edited by root users!
             $hostgroups = $HostgroupsTable->getHostgroupsAsList();
             $hostgroups = Api::makeItJavaScriptAble($hostgroups);
         } else {
@@ -747,16 +755,25 @@ class HosttemplatesController extends AppController {
             throw new MethodNotAllowedException();
         }
 
-        $containerId = $this->request->getQuery('containerId');
+        $containerId = (int)$this->request->getQuery('containerId');
         $HosttemplateFilter = new HosttemplateFilter($this->request);
+
+        if (!$this->isReadableContainer($containerId)) {
+            $this->render403();
+            return;
+        }
 
         /** @var ContainersTable $ContainersTable */
         $ContainersTable = TableRegistry::getTableLocator()->get('Containers');
         /** @var HosttemplatesTable $HosttemplatesTable */
         $HosttemplatesTable = TableRegistry::getTableLocator()->get('Hosttemplates');
 
+        if (!$ContainersTable->existsById($containerId)) {
+            throw new NotFoundException(__('Invalid container'));
+        }
+
         $containerIds = [ROOT_CONTAINER, $containerId];
-        if ($containerId == ROOT_CONTAINER) {
+        if ($containerId === ROOT_CONTAINER && $this->hasRootPrivileges) {
             $containerIds = $ContainersTable->resolveChildrenOfContainerIds(ROOT_CONTAINER, true);
         }
 

@@ -295,9 +295,9 @@ class ServicetemplategroupsController extends AppController {
                 $servicetemplateIds
             ));
 
-            $containerId = $servicetemplategroup['Servicetemplategroup']['container']['parent_id'];
+            $containerId = (int)$servicetemplategroup['Servicetemplategroup']['container']['parent_id'];
 
-            if ($containerId == ROOT_CONTAINER) {
+            if ($containerId === ROOT_CONTAINER && $this->hasRootPrivileges) {
                 //Don't panic! Only root users can edit /root objects ;)
                 //So no loss of selected service templates
                 $containerIds = $ContainersTable->resolveChildrenOfContainerIds(ROOT_CONTAINER, true, [

@@ -3570,6 +3570,13 @@ class HostsController extends AppController {
         if ($containerId == ROOT_CONTAINER) {
             // ITC-2819
             // Hosts in the /root container can be a member of any host group
+            // ITC-3933 This could actually leak host groups to non-root users, and is a risk we are currently willing to take!
+            // A host created in the /root container, can use a host group located in /root/avendis and /root/contoso for example.
+            // If this host is shared with a user that has write access to /root/avendis and this user will edit the host,
+            // all used host groups must be available to this user, otherwise the host group will be removed from the host.
+            // For now, we return all host groups (even those that are not in the user's container) to avoid this issue.
+            // It is recommended to not create hosts in the /root container anyway.
+            // Hosttemplates are not affected by this issue, as they could not be shared.
             $hostgroups = $HostgroupsTable->getHostgroupsAsList();
             $hostgroups = Api::makeItJavaScriptAble($hostgroups);
         } else {

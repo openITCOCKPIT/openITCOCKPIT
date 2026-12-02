@@ -186,7 +186,6 @@ class AclDependencies {
             ->allow('Dashboards', 'servicesDowntimeWidget')
             ->allow('Dashboards', 'noticeWidget')
             ->allow('Dashboards', 'trafficLightWidget')
-            ->allow('Dashboards', 'getServiceWithStateById')
             ->allow('Dashboards', 'hostStatusOverviewWidget')
             ->allow('Dashboards', 'hostStatusOverviewExtendedWidget')
             ->allow('Dashboards', 'tachoWidget')

@@ -89,7 +89,7 @@ class Systemdowntime extends Entity {
     /**
      * @return bool
      */
-    public function hasWeekdays() {
+    public function hasWeekdays(): bool {
         return !empty($this->getWeekdays());
     }
 
@@ -107,7 +107,7 @@ class Systemdowntime extends Entity {
     /**
      * @return bool
      */
-    public function hasDayOfMonth() {
+    public function hasDayOfMonth(): bool {
         return !empty($this->getDayOfMonth());
     }
 
@@ -136,7 +136,7 @@ class Systemdowntime extends Entity {
      * @param int $timestamp
      * @return bool
      */
-    public function isTimestampInThePast($timestamp = 0) {
+    public function isTimestampInThePast($timestamp = 0): bool {
         return $timestamp < time();
     }
 
@@ -171,5 +171,41 @@ class Systemdowntime extends Entity {
 
         $this->from_time = date('H:i', $fromTime);
         return true;
+    }
+
+    /**
+     * I will return whether the Systemdowntime needs to be scheduled for today.
+     * @return bool
+     */
+    public function isDueToday(): bool {
+        $currentWeekday = date('N');
+        $currentdayOfMonth = date('j');
+
+        // Skip downtime if scheduled end time is in the past
+        if ($this->isTimestampInThePast($this->getScheduledEndTime())) {
+            return false;
+        }
+
+        //Example: Today is the 5 day of month and this is a monday
+        if ($this->hasWeekdays() && $this->hasDayOfMonth()) {
+            if (in_array($currentWeekday, $this->getWeekdays(), true) && in_array($currentdayOfMonth, $this->getDayOfMonth(), true)) {
+                return true;
+            }
+        }
+
+        //Example: today is monday
+        if ($this->hasWeekdays() && !$this->hasDayOfMonth()) {
+            if (in_array($currentWeekday, $this->getWeekdays(), true)) {
+                return true;
+            }
+        }
+
+        //Example: today the 6 or 10 or 30 day of the current month
+        if ($this->hasDayOfMonth() && !$this->hasWeekdays()) {
+            if (in_array($currentdayOfMonth, $this->getDayOfMonth(), true)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

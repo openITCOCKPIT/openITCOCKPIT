@@ -150,7 +150,7 @@ class TimeperiodsController extends AppController {
         $timeperiod = $timeperiod->toArray();
 
 
-        if (!$this->allowedByContainerId(Hash::extract($timeperiod, 'container_id'))) {
+        if (!$this->allowedByContainerId(Hash::extract($timeperiod, 'container_id'), false)) {
             $this->render403();
             return;
         }

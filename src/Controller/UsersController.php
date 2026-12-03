@@ -1309,9 +1309,9 @@ class UsersController extends AppController {
 
         $containers = $ContainersTable->easyPath(
             $this->MY_RIGHTS,
-            OBJECT_HOST, [],
+            OBJECT_USER, [],
             $this->hasRootPrivileges,
-            [CT_HOSTGROUP]
+            [CT_RESOURCEGROUP]
         );
         $containerIdsWithWritePermissions = array_filter($this->MY_RIGHTS_LEVEL, function ($v, $k) use ($containers) {
             return $v == WRITE_RIGHT && array_key_exists($k, $containers);

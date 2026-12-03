@@ -580,6 +580,14 @@ class ContainersController extends AppController {
         $ContainersTable = TableRegistry::getTableLocator()->get('Containers');
 
         $containerIds = $this->request->getQuery('containerIds', []);
+        if (!is_array($containerIds)) {
+            $containerIds = (array)$containerIds;
+        }
+        if (!$this->areAllContainersReadable($containerIds)) {
+            $this->render403();
+            return;
+        }
+
         $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerIds, false);
 
         foreach ($containerIds as $containerId) {
@@ -618,19 +626,24 @@ class ContainersController extends AppController {
             }
         }
 
+        if (!$this->areAllContainersReadable($containerIds)) {
+            $this->render403();
+            return;
+        }
+
         $removeRoot = true;
         if (in_array(ROOT_CONTAINER, $containerIds)) {
             $removeRoot = false;
         }
 
-        $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerIds, true);
+        $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerIds, $this->hasRootPrivileges);
 
         if ($removeRoot) {
             unset($containerIds[0]);
         }
 
         //$containers = $ContainersTable->easyPath($containerIds, CT_TENANT, [], true);
-        $containers = $ContainersTable->easyPath($containerIds, OBJECT_HOST, [], $this->hasRootPrivileges, [CT_HOSTGROUP]);
+        $containers = $ContainersTable->easyPath($containerIds, OBJECT_USER, [], $this->hasRootPrivileges, [CT_RESOURCEGROUP]);
         $containers = Api::makeItJavaScriptAble($containers);
 
         $this->set('containers', $containers);

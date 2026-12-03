@@ -3521,6 +3521,7 @@ class HostsController extends AppController {
             throw new MethodNotAllowedException();
         }
 
+        $containerId = (int)$containerId;
         $hostId = (int)$hostId;
         $hosttemplateType = GENERIC_HOST;
         if ($isEvCHost) {
@@ -3546,10 +3547,26 @@ class HostsController extends AppController {
             throw new NotFoundException(__('Invalid container'));
         }
 
+        if ($hostId === 0) {
+            // User want to add a new host
+            // Check if the user has permissions to load elements for the given containerId
+            if (!$this->allowedByContainerId($containerId, true)) {
+                $this->render403();
+                return;
+            }
+        }
+
         if ($hostId != 0) {
             try {
-                $host = $HostsTable->get($hostId);
+                $host = $HostsTable->getHostByIdForPermissionCheck($hostId);
                 $hosttemplateType = $host->get('host_type');
+
+                // User wants to edit a host, check if user has permission to edit the host
+                if (!$this->allowedByContainerId($host->getContainerIds(), true) || $containerId !== $host->container_id) {
+                    $this->render403();
+                    return;
+                }
+
             } catch (RecordNotFoundException $e) {
                 //Ignore error
             }

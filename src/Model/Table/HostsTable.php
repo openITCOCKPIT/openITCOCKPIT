@@ -723,7 +723,8 @@ class HostsTable extends Table {
                 'Hosts.name',
                 'Hosts.address',
                 'Hosts.container_id',
-                'Hosts.satellite_id'
+                'Hosts.satellite_id',
+                'Hosts.host_type'
             ])
             ->where([
                 'Hosts.id' => $id

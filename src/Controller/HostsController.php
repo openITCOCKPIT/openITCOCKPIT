@@ -3584,7 +3584,7 @@ class HostsController extends AppController {
         $hosttemplates = $HosttemplatesTable->getHosttemplatesByContainerId($containerIds, 'list', $hosttemplateType);
         $hosttemplates = Api::makeItJavaScriptAble($hosttemplates);
 
-        if ($containerId == ROOT_CONTAINER) {
+        if ($containerId === ROOT_CONTAINER) {
             // ITC-2819
             // Hosts in the /root container can be a member of any host group
             // ITC-3933 This could actually leak host groups to non-root users, and is a risk we are currently willing to take!
@@ -3843,23 +3843,47 @@ class HostsController extends AppController {
             throw new MethodNotAllowedException();
         }
         $selected = $this->request->getQuery('selected');
-        $hostId = $this->request->getQuery('hostId');
-        $containerId = $this->request->getQuery('containerId');
-        $satelliteId = $this->request->getQuery('satellite_id');
+        $hostId = (int)$this->request->getQuery('hostId', 0);
+        $containerId = (int)$this->request->getQuery('containerId', 0);
+        $satelliteId = (int)$this->request->getQuery('satellite_id', 0);
+
+        /** @var HostsTable $HostsTable */
+        $HostsTable = TableRegistry::getTableLocator()->get('Hosts');
+
+        if ($hostId === 0) {
+            // User want to add a new host
+            // Check if the user has permissions to load elements for the given containerId
+            if (!$this->allowedByContainerId($containerId, true)) {
+                $this->render403();
+                return;
+            }
+        } else {
+            // User wants to edit a host, check if user has permission to edit the host
+            $host = $HostsTable->getHostByIdForPermissionCheck($hostId);
+            if (!$this->allowedByContainerId($host->getContainerIds(), true) || $containerId !== $host->container_id) {
+                $this->render403();
+                return;
+            }
+        }
+
         $containerIds = [ROOT_CONTAINER, $containerId];
-        if ($containerId == ROOT_CONTAINER) {
+        if ($containerId === ROOT_CONTAINER) {
             /** @var ContainersTable $ContainersTable */
             $ContainersTable = TableRegistry::getTableLocator()->get('Containers');
 
-            //Don't panic! Only root users can edit /root objects ;)
-            //So no loss of selected hosts/host templates
+            // Hosts in the /root container can use any host of the system as parent host.
+            // ITC-3933 This could actually leak existing hosts to non-root users, and is a risk we are currently willing to take!
+            // A host created in the /root container, can use a parent host in /root/avendis and /root/contoso for example.
+            // If this host is shared with a user that has write access to /root/avendis and this user will edit the host,
+            // all used parent hosts must be available to this user, otherwise the parent host will be removed from the host.
+            // For now, we return all hosts (even those that are not in the user's container) to avoid this issue.
+            // It is recommended to not create hosts in the /root container anyway.
+            // Hostgroups have the same issue.
             $containerIds = $ContainersTable->resolveChildrenOfContainerIds(ROOT_CONTAINER, true);
         }
         $HostFilter = new HostFilter($this->request);
         $HostCondition = new HostConditions($HostFilter->ajaxFilter());
 
-        /** @var HostsTable $HostsTable */
-        $HostsTable = TableRegistry::getTableLocator()->get('Hosts');
 
         $HostCondition->setContainerIds($containerIds);
         if (!empty($hostId)) {

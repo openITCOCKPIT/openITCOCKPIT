@@ -3922,9 +3922,14 @@ class HostsController extends AppController {
             throw new MethodNotAllowedException();
         }
 
-        $containerId = $this->request->getQuery('containerId');
+        $containerId = (int)$this->request->getQuery('containerId');
         $selected = $this->request->getQuery('selected');
         $resolveContainerIds = $this->request->getQuery('resolveContainerIds', false) === 'true';
+
+        if (!$this->isReadableContainer($containerId)) {
+            $this->render403();
+            return;
+        }
 
         /** @var HostsTable $HostsTable */
         $HostsTable = TableRegistry::getTableLocator()->get('Hosts');
@@ -3934,15 +3939,13 @@ class HostsController extends AppController {
         $HostFilter = new HostFilter($this->request);
 
         $containerIds = [ROOT_CONTAINER, $containerId];
-        if ($containerId == ROOT_CONTAINER) {
-            //Don't panic! Only root users can edit /root objects ;)
-            //So no loss of selected hosts/host templates
-            $containerIds = $ContainersTable->resolveChildrenOfContainerIds(ROOT_CONTAINER, true);
-        } else if ($containerId !== ROOT_CONTAINER && $resolveContainerIds) {
-            $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerId, true);
+        if ($resolveContainerIds) {
+            $resolveRoot = ($containerId === ROOT_CONTAINER && $this->hasRootPrivileges);
+            $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerId, $resolveRoot);
             $containerIds = array_merge($containerIds, [ROOT_CONTAINER, $containerId]);
         }
 
+        $containerIds = array_unique($containerIds);
         $HostCondition = new HostConditions($HostFilter->ajaxFilter());
         $HostCondition->setContainerIds($containerIds);
 

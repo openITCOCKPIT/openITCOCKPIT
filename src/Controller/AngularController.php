@@ -45,7 +45,6 @@ use Cake\Http\Exception\BadRequestException;
 use Cake\Http\Exception\NotFoundException;
 use Cake\ORM\Table;
 use Cake\ORM\TableRegistry;
-use Cake\Utility\Hash;
 use DateTime;
 use DateTimeZone;
 use Exception;
@@ -270,82 +269,48 @@ class AngularController extends AppController {
         }
         $extended = $this->request->getQuery('extended', null) === 'true';
 
-        $MY_RIGHTS = [];
-        if ($this->hasRootPrivileges === false) {
-            /** @var ContainersTable $ContainersTable */
-            //$ContainersTable = TableRegistry::getTableLocator()->get('Containers');
-            //$MY_RIGHTS = $ContainersTable->resolveChildrenOfContainerIds($this->MY_RIGHTS);
-            // ITC-2863 $this->MY_RIGHTS is already resolved and contains all containerIds a user has access to
-            $MY_RIGHTS = $this->MY_RIGHTS;
-        }
-
-        $containerIds = $this->request->getQuery('containerIds', $MY_RIGHTS);
-        if (!is_numeric($containerIds) && !is_array($containerIds)) {
-            $containerIds = ROOT_CONTAINER;
-        }
-
+        $containerIds = $this->request->getQuery('containerIds', []);
         if (!is_array($containerIds)) {
-            $containerIds = [$containerIds];
+            $containerIds = [];
         }
 
         /** @var ContainersTable $ContainersTable */
         $ContainersTable = TableRegistry::getTableLocator()->get('Containers');
 
+        if (!empty($containerIds)) {
+            // The user explicitly requested some containerIds. So we check if the user has access to all of them.
+            if (!$this->areAllContainersReadable($containerIds)) {
+                $this->render403();
+                return;
+            }
+        }
+
         if ($recursive) {
-            //get recursive container ids
             if (empty($containerIds)) {
-                $containerIds[] = ROOT_CONTAINER;
-            }
-            $containerIdToResolve = $containerIds;
-
-            $children = $ContainersTable->getChildren($containerIdToResolve[0]);
-            $containerIdsResolved = Hash::extract($children, '{n}.id');
-            $recursiveContainerIds = [];
-            foreach ($containerIdsResolved as $containerId) {
-                if (in_array($containerId, $this->MY_RIGHTS)) {
-                    $recursiveContainerIds[] = $containerId;
-                }
-            }
-            $containerIds = array_merge($containerIds, $recursiveContainerIds);
-        }
-
-        //We need integers for cratedb
-        $containerIdsForQuery = [];
-        foreach ($containerIds as $containerId) {
-            $containerIdsForQuery[] = (int)$containerId;
-        }
-
-        $containerIds = $containerIdsForQuery;
-        $containerIdsForQuery = [];
-        foreach ($containerIds as $containerId) {
-            if ($this->isReadableContainer($containerId)) {
-                $containerIdsForQuery[] = $containerId;
+                // The user requests recursive counts, but did not specify any containerIds. So we use the containers the user has access to.
+                $containerIds = $this->MY_RIGHTS;
+            } else {
+                // The user requests recursive counts for the specified containerIds. We already checked above that the
+                // user has access to all of them
+                $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerIds, $this->hasRootPrivileges);
             }
         }
 
         $hoststatus = [];
         $servicestatus = [];
 
-        if ($this->DbBackend->isNdoUtils()) {
-            /** @var HostsTable $HostsTable */
-            $HostsTable = TableRegistry::getTableLocator()->get('Hosts');
-            $hoststatus = $HostsTable->getHostsWithStatusByConditions($containerIdsForQuery, []);
-            /** @var ServicesTable $ServicesTable */
-            $ServicesTable = TableRegistry::getTableLocator()->get('Services');
-            $servicestatus = $ServicesTable->getServicesWithStatusByConditions($containerIdsForQuery, []);
-        }
-
-        if ($this->DbBackend->isCrateDb()) {
-            throw new MissingDbBackendException('MissingDbBackendException');
+        if (empty($containerIds) && !$this->hasRootPrivileges) {
+            // Never query without containerIds for non-root users
+            $containerIds = $this->MY_RIGHTS;
         }
 
         if ($this->DbBackend->isStatusengine4()) {
             /** @var HostsTable $HostsTable */
             $HostsTable = TableRegistry::getTableLocator()->get('Hosts');
-            $hoststatus = $HostsTable->getHostsWithStatusByConditionsStatusengine3($containerIdsForQuery, []);
+            $hoststatus = $HostsTable->getHostsWithStatusByConditionsStatusengine3($containerIds, []);
             /** @var ServicesTable $ServicesTable */
             $ServicesTable = TableRegistry::getTableLocator()->get('Services');
-            $servicestatus = $ServicesTable->getServicesWithStatusByConditionsStatusengine3($containerIdsForQuery, []);
+            $servicestatus = $ServicesTable->getServicesWithStatusByConditionsStatusengine3($containerIds, []);
         }
 
         $hoststatusSummary = $HostsTable->getHostStateSummary($hoststatus, $extended);

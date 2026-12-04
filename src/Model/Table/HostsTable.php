@@ -723,7 +723,8 @@ class HostsTable extends Table {
                 'Hosts.name',
                 'Hosts.address',
                 'Hosts.container_id',
-                'Hosts.satellite_id'
+                'Hosts.satellite_id',
+                'Hosts.host_type'
             ])
             ->where([
                 'Hosts.id' => $id
@@ -4783,14 +4784,33 @@ class HostsTable extends Table {
 
     /**
      * @param int $satelliteId
+     * @param array $MY_RIGHTS
      * @return array
      */
-    public function getHostsBySatelliteId($satelliteId) {
+    public function getHostsBySatelliteId($satelliteId, array $MY_RIGHTS = []) {
         $query = $this->find()
-            ->where([
-                'Hosts.satellite_id' => $satelliteId
+            ->select([
+                'Hosts.id',
+                'Hosts.name',
+                'Hosts.uuid',
+                'Hosts.disabled'
             ])
-            ->contain('HostsToContainersSharing')
+            ->where([
+                'Hosts.satellite_id' => $satelliteId,
+                'Hosts.disabled'     => 0
+            ]);
+
+        if (!empty($MY_RIGHTS)) {
+            $query->innerJoin(['HostsToContainersSharing' => 'hosts_to_containers'], [
+                'HostsToContainersSharing.host_id = Hosts.id'
+            ]);
+            $query->where([
+                'HostsToContainersSharing.container_id IN' => $MY_RIGHTS
+            ]);
+        }
+
+        $query->contain('HostsToContainersSharing')
+            ->groupBy(['Hosts.id'])
             ->all();
         return $query->toArray();
     }

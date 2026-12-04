@@ -604,7 +604,13 @@ class ContactsController extends AppController {
 
         $timePeriods = [];
         if (!empty($this->request->getData('container_ids', []))) {
-            $containerIds = $ContainersTable->resolveChildrenOfContainerIds($this->request->getData('container_ids'));
+            $containerIds = $this->request->getData('container_ids', []);
+            if (!$this->areAllContainersReadable($containerIds)) {
+                $this->render403();
+                return;
+            }
+
+            $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerIds);
             $timePeriods = $TimeperiodsTable->timeperiodsByContainerId($containerIds, 'list');
             $timePeriods = Api::makeItJavaScriptAble($timePeriods);
         }
@@ -635,6 +641,11 @@ class ContactsController extends AppController {
 
         if (!is_array($containerIds)) {
             $containerIds = [$containerIds];
+        }
+
+        if (!$this->areAllContainersReadable($containerIds)) {
+            $this->render403();
+            return;
         }
 
         $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerIds);

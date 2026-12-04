@@ -145,6 +145,11 @@ class RotationsController extends AppController {
             $containerIds = [$containerIds];
         }
 
+        if ($this->areAllContainersReadable($containerIds)) {
+            $this->render403();
+            return;
+        }
+
         $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerIds);
 
         $maps = $MapsTable->getMapsForRotations($MapFilter->indexFilter(), $containerIds);

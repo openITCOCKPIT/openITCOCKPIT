@@ -267,6 +267,12 @@ class ServicedependenciesController extends AppController {
         /** @var ServicegroupsTable $ServicegroupsTable */
         $ServicegroupsTable = TableRegistry::getTableLocator()->get('Servicegroups');
 
+        $containerId = (int)$containerId;
+        if (!$this->isReadableContainer($containerId)) {
+            $this->render403();
+            return;
+        }
+
         if (!$ContainersTable->existsById($containerId)) {
             throw new NotFoundException(__('Invalid container'));
         }

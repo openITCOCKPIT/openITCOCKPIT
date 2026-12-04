@@ -314,6 +314,15 @@ class AngularController extends AppController {
         foreach ($containerIds as $containerId) {
             $containerIdsForQuery[] = (int)$containerId;
         }
+
+        $containerIds = $containerIdsForQuery;
+        $containerIdsForQuery = [];
+        foreach ($containerIds as $containerId) {
+            if ($this->isReadableContainer($containerId)) {
+                $containerIdsForQuery[] = $containerId;
+            }
+        }
+
         $hoststatus = [];
         $servicestatus = [];
 

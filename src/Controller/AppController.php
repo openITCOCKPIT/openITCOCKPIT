@@ -237,6 +237,35 @@ class AppController extends Controller {
         return false;
     }
 
+    /**
+     * Ensures that a user has read permissions to the given containerId
+     * @param int $containerId
+     * @return bool
+     */
+    protected function isReadableContainer(int $containerId): bool {
+        if ($containerId <= 0) {
+            return false;
+        }
+
+        return $this->allowedByContainerId($containerId, false);
+    }
+
+    /**
+     * Ensures that a user has read permissions to all given containerIds
+     * @param int $containerId
+     * @return bool
+     */
+    protected function areAllContainersReadable(array $containerIds): bool {
+        foreach ($containerIds as $containerId) {
+            $containerId = (int)$containerId;
+            if (!$this->allowedByContainerId($containerId, false)) {
+                // User has no read permission to this containerId
+                return false;
+            }
+        }
+        // User has read permission to all containerIds
+        return true;
+    }
 
     /**
      * @return bool

@@ -44,17 +44,24 @@ class OrganizationalChartNodesController extends AppController {
     /****************************
      *       AJAX METHODS       *
      ****************************/
-    public function loadUsers($containerIds = null) {
+    public function loadUsers($containerId = null) {
         if (!$this->isJsonRequest()) {
             throw new MethodNotAllowedException();
         }
 
+        $containerId = (int)$containerId;
+
+        if (!$this->isReadableContainer($containerId)) {
+            $this->render403();
+            return;
+        }
+        
         /** @var ContainersTable $ContainersTable */
         $ContainersTable = TableRegistry::getTableLocator()->get('Containers');
         /** @var UsersTable $UsersTable */
         $UsersTable = TableRegistry::getTableLocator()->get('Users');
 
-        $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerIds);
+        $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerId);
         $users = $UsersTable->usersByContainerId($containerIds, 'list');
         $users = Api::makeItJavaScriptAble($users);
 

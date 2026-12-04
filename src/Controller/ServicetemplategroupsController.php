@@ -22,7 +22,6 @@
 //     under the terms of the openITCOCKPIT Enterprise Edition license agreement.
 //     License agreement and license key will be shipped with the order
 //     confirmation.
-//
 
 // 2.
 //	If you purchased an openITCOCKPIT Enterprise Edition you can use this file
@@ -70,7 +69,7 @@ class ServicetemplategroupsController extends AppController {
 
     public function index() {
         if (!$this->isAngularJsRequest()) {
-            throw new \Cake\Http\Exception\MethodNotAllowedException();
+            throw new MethodNotAllowedException();
         }
 
         /** @var ServicetemplategroupsTable $ServicetemplategroupsTable */
@@ -128,7 +127,7 @@ class ServicetemplategroupsController extends AppController {
      */
     public function add() {
         if (!$this->isApiRequest()) {
-            throw new \Cake\Http\Exception\MethodNotAllowedException();
+            throw new MethodNotAllowedException();
         }
 
         /** @var ServicetemplategroupsTable $ServicetemplategroupsTable */
@@ -178,7 +177,7 @@ class ServicetemplategroupsController extends AppController {
      */
     public function edit($id = null) {
         if (!$this->isApiRequest()) {
-            throw new \Cake\Http\Exception\MethodNotAllowedException();
+            throw new MethodNotAllowedException();
         }
 
         /** @var ServicetemplategroupsTable $ServicetemplategroupsTable */
@@ -255,7 +254,7 @@ class ServicetemplategroupsController extends AppController {
 
     public function append() {
         if (!$this->isAngularJsRequest()) {
-            throw new \Cake\Http\Exception\MethodNotAllowedException();
+            throw new MethodNotAllowedException();
         }
 
         if ($this->request->is('post')) {
@@ -296,9 +295,9 @@ class ServicetemplategroupsController extends AppController {
                 $servicetemplateIds
             ));
 
-            $containerId = $servicetemplategroup['Servicetemplategroup']['container']['parent_id'];
+            $containerId = (int)$servicetemplategroup['Servicetemplategroup']['container']['parent_id'];
 
-            if ($containerId == ROOT_CONTAINER) {
+            if ($containerId === ROOT_CONTAINER && $this->hasRootPrivileges) {
                 //Don't panic! Only root users can edit /root objects ;)
                 //So no loss of selected service templates
                 $containerIds = $ContainersTable->resolveChildrenOfContainerIds(ROOT_CONTAINER, true, [
@@ -466,7 +465,7 @@ class ServicetemplategroupsController extends AppController {
 
     public function copy() {
         if (!$this->isAngularJsRequest()) {
-            throw new \Cake\Http\Exception\MethodNotAllowedException();
+            throw new MethodNotAllowedException();
         }
 
         /** @var ServicetemplategroupsTable $ServicetemplategroupsTable */
@@ -501,6 +500,10 @@ class ServicetemplategroupsController extends AppController {
                     //Create/clone service template group
                     $sourceServicetemplategroupId = $servicetemplategroupData['Source']['id'];
                     $sourceServicetemplategroup = $ServicetemplategroupsTable->getSourceServicetemplategroupForCopy($sourceServicetemplategroupId, $MY_RIGHTS);
+
+                    if (!$this->allowedByContainerId($sourceServicetemplategroup['container']['parent_id'])) {
+                        continue; //Skip service template group, user has no write permission to parent container of source service template group
+                    }
 
                     $newServicetemplategroupData = [
                         'description'      => $servicetemplategroupData['Servicetemplategroup']['description'],
@@ -684,7 +687,7 @@ class ServicetemplategroupsController extends AppController {
      */
     public function allocateToHost($servicetemplategroupId = null) {
         if (!$this->isAngularJsRequest()) {
-            throw new \Cake\Http\Exception\MethodNotAllowedException();
+            throw new MethodNotAllowedException();
         }
 
         /** @var ServicetemplategroupsTable $ServicetemplategroupsTable */
@@ -694,6 +697,13 @@ class ServicetemplategroupsController extends AppController {
 
         if (!$ServicetemplategroupsTable->existsById($servicetemplategroupId)) {
             throw new NotFoundException('Invalid service template group');
+        }
+        $servicetemplategroup = $ServicetemplategroupsTable->get($servicetemplategroupId,
+            contain: 'Containers'
+        );
+        if (!$this->allowedByContainerId($servicetemplategroup->get('container')->get('parent_id'), false)) {
+            $this->render403();
+            return;
         }
 
         if ($this->request->is('get') && $this->isAngularJsRequest()) {
@@ -711,14 +721,18 @@ class ServicetemplategroupsController extends AppController {
             if (!$HostsTable->existsById($hostId)) {
                 throw new NotFoundException('Invalid host');
             }
+            $host = $HostsTable->getHostByIdForPermissionCheck($hostId);
+            $containerIds = $host->getContainerIds();
+
+            if (!$this->allowedByContainerId($containerIds)) {
+                $this->render403();
+                return;
+            }
 
             /** @var ContainersTable $ContainersTable */
             $ContainersTable = TableRegistry::getTableLocator()->get('Containers');
-
-            $hostPrimaryContainerId = $HostsTable->getHostPrimaryContainerIdByHostId($hostId);
-            $containerIds = $ContainersTable->resolveChildrenOfContainerIds($hostPrimaryContainerId);
-
             //Add the tenant container id to include timeperiod and service templates etc from the tenant (oITC V2 legacy)
+            $hostPrimaryContainerId = $host->get('container_id');
             if ($hostPrimaryContainerId != ROOT_CONTAINER) {
                 $path = $ContainersTable->getPathById($hostPrimaryContainerId);
                 if (isset($path[1]) && $path[1]['containertype_id'] == CT_TENANT) {
@@ -732,7 +746,6 @@ class ServicetemplategroupsController extends AppController {
 
             $servicetemplatesForDeploy = [];
             foreach ($servicetemplategroup['servicetemplates'] as $servicetemplate) {
-                $doesServicetemplateExistsOnTargetHost = false;
                 $doesServicetemplateExistsOnTargetHostAndIsDisabled = false;
                 $createServiceOnTargetHost = true;
 
@@ -773,6 +786,12 @@ class ServicetemplategroupsController extends AppController {
             if (!$HostsTable->existsById($hostId)) {
                 throw new NotFoundException('Invalid host');
             }
+            $host = $HostsTable->getHostByIdForPermissionCheck($hostId);
+            $containerIds = $host->getContainerIds();
+            if (!$this->allowedByContainerId($containerIds)) {
+                $this->render403();
+                return;
+            }
 
             $servicetemplateIds = $this->request->getData('Servicetemplates._ids');
             if (empty($servicetemplateIds)) {
@@ -797,7 +816,6 @@ class ServicetemplategroupsController extends AppController {
             $this->set('hostId', $hostId);
             $this->set('errors', $errors);
             $this->viewBuilder()->setOption('serialize', ['success', 'services', 'hostId', 'errors']);
-            return;
         }
     }
 
@@ -806,7 +824,7 @@ class ServicetemplategroupsController extends AppController {
      */
     public function allocateToHostgroup($servicetemplategroupId = null) {
         if (!$this->isAngularJsRequest()) {
-            throw new \Cake\Http\Exception\MethodNotAllowedException();
+            throw new MethodNotAllowedException();
         }
         /** @var ServicetemplategroupsTable $ServicetemplategroupsTable */
         $ServicetemplategroupsTable = TableRegistry::getTableLocator()->get('Servicetemplategroups');
@@ -817,6 +835,13 @@ class ServicetemplategroupsController extends AppController {
 
         if (!$ServicetemplategroupsTable->existsById($servicetemplategroupId)) {
             throw new NotFoundException('Invalid service template group');
+        }
+        $servicetemplategroup = $ServicetemplategroupsTable->get($servicetemplategroupId,
+            contain: 'Containers'
+        );
+        if (!$this->allowedByContainerId($servicetemplategroup->get('container')->get('parent_id'), false)) {
+            $this->render403();
+            return;
         }
 
         if ($this->request->is('get') && $this->isAngularJsRequest()) {
@@ -835,6 +860,13 @@ class ServicetemplategroupsController extends AppController {
             if (!$HostgroupsTable->existsById($hostgroupId)) {
                 throw new NotFoundException('Invalid host group');
             }
+            $hostgroup = $HostgroupsTable->get($hostgroupId,
+                contain: 'Containers'
+            );
+            if (!$this->allowedByContainerId($hostgroup->get('container')->get('parent_id'), false)) {
+                $this->render403();
+                return;
+            }
 
             /** @var ContainersTable $ContainersTable */
             $ContainersTable = TableRegistry::getTableLocator()->get('Containers');
@@ -848,8 +880,10 @@ class ServicetemplategroupsController extends AppController {
                 if ($viewHost->isDisabled()) {
                     continue;
                 }
-
                 $containerIds = $ContainersTable->resolveChildrenOfContainerIds($viewHost->getContainerId());
+                if (!$this->allowedByContainerId($containerIds)) {
+                    continue;
+                }
 
                 //Add the tenant container id to include timeperiod and service templates etc from the tenant (oITC V2 legacy)
                 if ($viewHost->getContainerId() != ROOT_CONTAINER) {
@@ -907,6 +941,12 @@ class ServicetemplategroupsController extends AppController {
             if (!$HostsTable->existsById($hostId)) {
                 throw new NotFoundException('Invalid host');
             }
+            $host = $HostsTable->getHostByIdForPermissionCheck($hostId);
+            $containerIds = $host->getContainerIds();
+            if (!$this->allowedByContainerId($containerIds)) {
+                $this->render403();
+                return;
+            }
 
             $servicetemplateIds = $this->request->getData('Servicetemplates._ids');
             if (empty($servicetemplateIds)) {
@@ -932,7 +972,6 @@ class ServicetemplategroupsController extends AppController {
             $this->set('hostId', $hostId);
             $this->set('errors', $errors);
             $this->viewBuilder()->setOption('serialize', ['success', 'services', 'hostId', 'errors']);
-            return;
         }
     }
 
@@ -941,7 +980,7 @@ class ServicetemplategroupsController extends AppController {
      */
     public function allocateToMatchingHostgroup($servicetemplategroupId = null) {
         if (!$this->isAngularJsRequest()) {
-            throw new \Cake\Http\Exception\MethodNotAllowedException();
+            throw new MethodNotAllowedException();
         }
 
         if (!$this->request->is('post')) {
@@ -1008,9 +1047,10 @@ class ServicetemplategroupsController extends AppController {
             if ($viewHost->isDisabled()) {
                 continue;
             }
-
             $containerIds = $ContainersTable->resolveChildrenOfContainerIds($viewHost->getContainerId());
-
+            if (!$this->allowedByContainerId($containerIds)) {
+                continue;
+            }
             //Add the tenant container id to include timeperiod and service templates etc from the tenant (oITC V2 legacy)
             if ($viewHost->getContainerId() != ROOT_CONTAINER) {
                 $path = $ContainersTable->getPathById($viewHost->getContainerId());
@@ -1027,7 +1067,6 @@ class ServicetemplategroupsController extends AppController {
             $targetHostwithServices = $HostsTable->getServicesForServicetemplateAllocation($hostId);
 
             foreach ($servicetemplategroup['servicetemplates'] as $servicetemplate) {
-                $doesServicetemplateExistsOnTargetHost = false;
                 $doesServicetemplateExistsOnTargetHostAndIsDisabled = false;
                 $createServiceOnTargetHost = true;
 
@@ -1100,10 +1139,7 @@ class ServicetemplategroupsController extends AppController {
 
                         $newServiceIds[] = $service->get('id');
                     }
-
-
                 }
-
             }
         }
 
@@ -1148,9 +1184,14 @@ class ServicetemplategroupsController extends AppController {
             throw new MethodNotAllowedException();
         }
 
-        $containerId = $this->request->getQuery('containerId');
+        $containerId = (int)$this->request->getQuery('containerId');
         $selected = $this->request->getQuery('selected');
         $ServicetemplateFilter = new ServicetemplateFilter($this->request);
+
+        if (!$this->isReadableContainer($containerId)) {
+            $this->render403();
+            return;
+        }
 
         /** @var ContainersTable $ContainersTable */
         $ContainersTable = TableRegistry::getTableLocator()->get('Containers');
@@ -1158,7 +1199,7 @@ class ServicetemplategroupsController extends AppController {
         $ServicetemplatesTable = TableRegistry::getTableLocator()->get('Servicetemplates');
 
         $containerIds = [ROOT_CONTAINER, $containerId];
-        if ($containerId == ROOT_CONTAINER) {
+        if ($containerId === ROOT_CONTAINER && $this->hasRootPrivileges) {
             $containerIds = $ContainersTable->resolveChildrenOfContainerIds(ROOT_CONTAINER, true);
         }
 

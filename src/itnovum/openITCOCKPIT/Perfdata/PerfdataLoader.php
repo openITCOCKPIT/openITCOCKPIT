@@ -79,11 +79,12 @@ class PerfdataLoader {
      * @param string|null $forcedUnit
      * @param bool $debug
      * @param bool $isoTimestamp
+     * @param bool $hideNullValues If false, missing check results are returned as null values (gaps in the graph)
      * @return array
      * @throws \App\Lib\Exceptions\MissingDbBackendException
      * @throws \GuzzleHttp\Exception\GuzzleException
      */
-    public function getPerfdataByUuid($hostUuid, $serviceUuid, $start, $end, $jsTimestamp = false, $type = 'avg', $gauge = null, $scale = true, $forcedUnit = null, $debug = false, bool $isoTimestamp = false) {
+    public function getPerfdataByUuid($hostUuid, $serviceUuid, $start, $end, $jsTimestamp = false, $type = 'avg', $gauge = null, $scale = true, $forcedUnit = null, $debug = false, bool $isoTimestamp = false, bool $hideNullValues = true) {
         if ($gauge === '') {
             $gauge = null;
         }
@@ -93,7 +94,7 @@ class PerfdataLoader {
 
         if ($this->PerfdataBackend->isWhisper()) {
             $ServicestatusFields = new ServicestatusFields($this->DbBackend);
-            $ServicestatusFields->perfdata();
+            $ServicestatusFields->perfdata()->normalCheckInterval();
             $servicestatus = $ServicestatusTable->byUuid($serviceUuid, $ServicestatusFields);
 
             if (!empty($servicestatus)) {
@@ -125,6 +126,10 @@ class PerfdataLoader {
                 $GraphiteLoader->setUseJsTimestamp($jsTimestamp);
                 $GraphiteLoader->setUseIsoTimestamp($isoTimestamp);
                 $GraphiteLoader->setAbsoluteDate($start, $end);
+                $GraphiteLoader->setHideNullValues($hideNullValues);
+                if (!$hideNullValues) {
+                    $GraphiteLoader->setCheckInterval($servicestatus['Servicestatus']['normal_check_interval'] ?? 0);
+                }
 
                 foreach ($perfdataMetadata as $metricName => $metric) {
                     if ($gauge !== null) {

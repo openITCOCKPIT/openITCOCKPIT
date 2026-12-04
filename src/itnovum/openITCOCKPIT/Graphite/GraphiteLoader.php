@@ -86,6 +86,19 @@ class GraphiteLoader {
     private $debug = false;
 
     /**
+     * A gap is shown if two values are further apart than check interval * GAP_FACTOR + step of the data
+     */
+    const GAP_FACTOR = 1.5;
+
+    /**
+     * Check interval of the service in seconds, used to detect gaps if hideNullValues is false.
+     * 0 = unknown, only the step of the data is used
+     *
+     * @var int
+     */
+    private $checkInterval = 0;
+
+    /**
      * GraphiteLoader constructor.
      * @param GraphiteConfig $GraphiteConfig
      */
@@ -169,6 +182,13 @@ class GraphiteLoader {
      */
     public function setMaxDataPoints($maxDataPoints) {
         $this->maxDataPoints = $maxDataPoints;
+    }
+
+    /**
+     * @param int $checkInterval in seconds
+     */
+    public function setCheckInterval($checkInterval) {
+        $this->checkInterval = max(0, (int)$checkInterval);
     }
 
 
@@ -286,7 +306,19 @@ class GraphiteLoader {
             $GraphiteMetric->getMetricPath()
         );
 
-        return $this->normalizeData($this->sendRequest($options));
+        $rawData = null;
+        if (!$this->hideNullValues) {
+            // keepLastValue() fills every gap, so the gaps have to be detected on the raw values
+            $rawOptions = $options;
+            $rawOptions['target'] = sprintf(
+                '%s.%s',
+                $this->GraphiteConfig->getGraphitePrefix(),
+                $GraphiteMetric->getMetricPath()
+            );
+            $rawData = $this->sendRequest($rawOptions);
+        }
+
+        return $this->normalizeData($this->sendRequest($options), $rawData);
     }
 
     /**
@@ -339,13 +371,22 @@ class GraphiteLoader {
 
     /**
      * @param $data
+     * @param array|null $rawData Response of the raw metric (without functions) to detect gaps, if $data is derived (counter)
      * @return array
      */
-    private function normalizeData($data) {
+    private function normalizeData($data, $rawData = null) {
         $normalizedData = [];
 
         if (is_array($data)) {
-            foreach ($data as $metric) {
+            foreach ($data as $index => $metric) {
+                if (!$this->hideNullValues) {
+                    $rawDatapoints = $metric['datapoints'];
+                    if (is_array($rawData) && isset($rawData[$index]['datapoints'])) {
+                        $rawDatapoints = $rawData[$index]['datapoints'];
+                    }
+                    $metric['datapoints'] = $this->applyGaps($metric['datapoints'], $rawDatapoints);
+                }
+
                 foreach ($metric['datapoints'] as $datapoint) {
                     if ($this->hideNullValues && $datapoint[0] === null) {
                         continue;
@@ -367,6 +408,103 @@ class GraphiteLoader {
             }
         }
         return $normalizedData;
+    }
+
+    /**
+     * Graphite returns one datapoint per step (Whisper resolution or the consolidation to maxDataPoints) and null,
+     * if there is no value for this step. A service with a check interval of 300 seconds and a Whisper resolution
+     * of 60 seconds has 4 null values between two real values - this is no gap, the line should be connected.
+     *
+     * This method detects the gaps based on the real distance between two values, so it works with any
+     * Whisper storage schema (e.g. 10s, 60s, 5m, multiple archives or whisper files with different resolutions):
+     * - Distance <= check interval * GAP_FACTOR + step: null values are removed, the line gets connected
+     * - Distance > check interval * GAP_FACTOR + step: the check did not deliver data, the first and the last
+     *   null value of the gap are kept, so the line gets interrupted
+     *
+     * @param array $datapoints [[value, timestamp], ...] the values to return
+     * @param array $rawDatapoints [[value, timestamp], ...] to detect the gaps (same as $datapoints, or the raw values of a derived series)
+     * @return array
+     */
+    private function applyGaps(array $datapoints, array $rawDatapoints) {
+        $count = count($datapoints);
+        if ($count === 0) {
+            return [];
+        }
+
+        $step = 0;
+        if (count($rawDatapoints) >= 2) {
+            $step = $rawDatapoints[1][1] - $rawDatapoints[0][1];
+        }
+        // Graphite puts each value into the slot of its step, so the distance between two regular checks
+        // can be up to one step longer than the check interval (e.g. check interval 1800s with a step of 1620s
+        // results in distances of 1620s and 3240s without any missing check)
+        $gapThreshold = max($this->checkInterval * self::GAP_FACTOR + $step, $step * self::GAP_FACTOR);
+
+        $valueTimestamps = [];
+        foreach ($rawDatapoints as $rawDatapoint) {
+            if ($rawDatapoint[0] !== null) {
+                $valueTimestamps[] = $rawDatapoint[1];
+            }
+        }
+
+        $firstTimestamp = $datapoints[0][1];
+        $lastTimestamp = $datapoints[$count - 1][1];
+
+        if (empty($valueTimestamps)) {
+            if ($gapThreshold > 0 && $lastTimestamp - $firstTimestamp > $gapThreshold) {
+                // No data at all in this time range
+                return [[null, $firstTimestamp], [null, $lastTimestamp]];
+            }
+            return [];
+        }
+
+        // Collect all gaps as [from, to] - all timestamps between from and to (exclusive) are part of the gap
+        $gaps = [];
+        if ($valueTimestamps[0] - $firstTimestamp > $gapThreshold) {
+            // No data at the start of the time range
+            $gaps[] = [$firstTimestamp - 1, $valueTimestamps[0]];
+        }
+        for ($i = 1, $size = count($valueTimestamps); $i < $size; $i++) {
+            if ($valueTimestamps[$i] - $valueTimestamps[$i - 1] > $gapThreshold) {
+                $gaps[] = [$valueTimestamps[$i - 1], $valueTimestamps[$i]];
+            }
+        }
+        $lastValueTimestamp = $valueTimestamps[count($valueTimestamps) - 1];
+        if ($lastTimestamp - $lastValueTimestamp > $gapThreshold) {
+            // No data at the end of the time range (check does not deliver data anymore)
+            $gaps[] = [$lastValueTimestamp, $lastTimestamp + 1];
+        }
+
+        $isInGap = function ($timestamp) use ($gaps) {
+            foreach ($gaps as $gap) {
+                if ($timestamp > $gap[0] && $timestamp < $gap[1]) {
+                    return true;
+                }
+            }
+            return false;
+        };
+
+        $result = [];
+        for ($i = 0; $i < $count; $i++) {
+            $timestamp = $datapoints[$i][1];
+            if ($isInGap($timestamp)) {
+                // Only the first and the last null value of a gap are required to interrupt the line in the graph
+                $prevInGap = $i > 0 && $isInGap($datapoints[$i - 1][1]);
+                $nextInGap = $i < $count - 1 && $isInGap($datapoints[$i + 1][1]);
+                if (!$prevInGap || !$nextInGap) {
+                    $result[] = [null, $timestamp];
+                }
+                continue;
+            }
+
+            if ($datapoints[$i][0] === null) {
+                // Regular null value between two checks - no gap
+                continue;
+            }
+            $result[] = $datapoints[$i];
+        }
+
+        return $result;
     }
 
     /**

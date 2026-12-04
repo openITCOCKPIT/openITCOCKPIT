@@ -45,6 +45,7 @@ use Cake\Http\Exception\BadRequestException;
 use Cake\Http\Exception\NotFoundException;
 use Cake\ORM\Table;
 use Cake\ORM\TableRegistry;
+use Cake\Utility\Hash;
 use DateTime;
 use DateTimeZone;
 use Exception;
@@ -262,17 +263,20 @@ class AngularController extends AppController {
             $recursive = $User->isRecursiveBrowserEnabled();
         } else {
             // Parameter is set, use it
-            $recursive = false;
             if ($this->request->getQuery('recursive', null) === 'true') {
                 $recursive = true;
             }
         }
         $extended = $this->request->getQuery('extended', null) === 'true';
 
+        // Well, containerIds is an array, but the frontend always only sends once containerId as array like: [containerId]
         $containerIds = $this->request->getQuery('containerIds', []);
         if (!is_array($containerIds)) {
             $containerIds = [];
         }
+
+        // Ensure all containerIds are integers
+        $containerIds = array_map('intval', $containerIds);
 
         /** @var ContainersTable $ContainersTable */
         $ContainersTable = TableRegistry::getTableLocator()->get('Containers');
@@ -288,13 +292,38 @@ class AngularController extends AppController {
         if ($recursive) {
             if (empty($containerIds)) {
                 // The user requests recursive counts, but did not specify any containerIds. So we use the containers the user has access to.
+                // This is mostly used by the dashboards to draw pie charts and other widgets.
                 $containerIds = $this->MY_RIGHTS;
             } else {
-                // The user requests recursive counts for the specified containerIds. We already checked above that the
-                // user has access to all of them
-                $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerIds, $this->hasRootPrivileges);
+                // The user requests recursive counts for specified containerIds. We already checked above that the
+                // user has read permissions to all of them.
+                //
+                // The recursive behavior is used by the /browser feature.
+                // In the /browser, the user can navigate through the container tree and will only get the hosts and services
+                // of the selected container. If recursive is enabled, the user will also get the hosts and services of the
+                // child containers. This is the reason why we use ContainersTable::getChildren() in this particular case and not ContainersTable:: resolveChildrenOfContainerIds()
+                // ContainersTable:: resolveChildrenOfContainerIds() will always include the ROOT_CONTAINER, but if a
+                // user clicks on /root -> /root/avendis/ -> /root/avendis/datacenter, only hosts of the datacenter container should be counted. (or datacenter+subcontainers if recursive is enabled)
+                foreach ($containerIds as $containerId) {
+                    $children = $ContainersTable->getChildren($containerId);
+                    $containerIdsResolved = Hash::extract($children, '{n}.id');
+                    $recursiveContainerIds = [];
+                    foreach ($containerIdsResolved as $containerIdResolved) {
+                        $containerIdResolved = (int)$containerIdResolved;
+                        if (in_array($containerIdResolved, $this->MY_RIGHTS, true)) {
+                            // Only add containerIds the user has access to.
+                            // This code is a bit odd. It is required due to the face the /browser will ask for containerIds=1
+                            // on the first level. If the user wants recursive we have to include all child containers,
+                            // but we have to keep the container permissions in mind.
+                            $recursiveContainerIds[] = $containerIdResolved;
+                        }
+                    }
+                    $containerIds = array_merge($containerIds, $recursiveContainerIds);
+                }
+                $containerIds = array_unique($containerIds);
             }
         }
+
 
         $hoststatus = [];
         $servicestatus = [];

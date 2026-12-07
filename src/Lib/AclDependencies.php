@@ -110,7 +110,6 @@ class AclDependencies {
             ->allow('Calendars', 'loadCalendarsByContainerId');
 
         $this
-            ->allow('Containers', 'byTenant')
             ->allow('Containers', 'loadContainersForAngular')
             ->allow('Containers', 'loadContainers')
             ->allow('Containers', 'loadContainersByContainerId')

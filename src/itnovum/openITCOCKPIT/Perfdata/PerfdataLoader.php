@@ -127,9 +127,7 @@ class PerfdataLoader {
                 $GraphiteLoader->setUseIsoTimestamp($isoTimestamp);
                 $GraphiteLoader->setAbsoluteDate($start, $end);
                 $GraphiteLoader->setHideNullValues($hideNullValues);
-                if (!$hideNullValues) {
-                    $GraphiteLoader->setCheckInterval($servicestatus['Servicestatus']['normal_check_interval'] ?? 0);
-                }
+                $GraphiteLoader->setCheckInterval($servicestatus['Servicestatus']['normal_check_interval'] ?? 0);
 
                 foreach ($perfdataMetadata as $metricName => $metric) {
                     if ($gauge !== null) {

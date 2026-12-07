@@ -217,7 +217,14 @@ class ContainersController extends AppController {
             throw new MethodNotAllowedException();
         }
 
-        if (!$this->hasRootPrivileges && intval($id) === ROOT_CONTAINER) {
+        $id = (int)$id;
+
+        if (!$this->hasRootPrivileges && $id === ROOT_CONTAINER) {
+            $this->render403();
+            return;
+        }
+
+        if (!$this->isReadableContainer($id)) {
             $this->render403();
             return;
         }
@@ -403,29 +410,6 @@ class ContainersController extends AppController {
     }
 
     /**
-     * Randers the selectbox with all the nodes and path of the tenant
-     * ### Options
-     * Please check at ContainersTable->easyPath()
-     *
-     * @param int $id of the tenant
-     * @param array $options Array of options and HTML attributes.
-     *
-     * @author Daniel Ziegler <daniel.ziegler@it-novum.com>
-     * @since  3.0
-     */
-    public function byTenantForSelect($id = null, $options = []) {
-        if (!$this->isApiRequest()) {
-            throw new MethodNotAllowedException();
-        }
-
-        /** @var ContainersTable $ContainersTable */
-        $ContainersTable = TableRegistry::getTableLocator()->get('Containers');
-
-        $this->set('paths', $ContainersTable->easyPath($ContainersTable->resolveChildrenOfContainerIds($id), OBJECT_NODE));
-        $this->viewBuilder()->setOption('serialize', ['paths']);
-    }
-
-    /**
      * @param null $id
      */
     public function delete($id = null) {
@@ -433,8 +417,15 @@ class ContainersController extends AppController {
             throw new MethodNotAllowedException();
         }
 
+        $id = (int)$id;
+
         /** @var ContainersTable $ContainersTable */
         $ContainersTable = TableRegistry::getTableLocator()->get('Containers');
+
+        if (!$this->isWritableContainer($id)) {
+            $this->render403();
+            return;
+        }
 
         $ContainersTable->acquireLock();
 
@@ -537,7 +528,10 @@ class ContainersController extends AppController {
             //Only ship HTML template for angular
             return;
         }
-        if (!$this->allowedByContainerId($id)) {
+
+        $id = (int)$id;
+
+        if (!$this->allowedByContainerId($id, false)) {
             $this->render403();
             return;
         }

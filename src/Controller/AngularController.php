@@ -263,89 +263,83 @@ class AngularController extends AppController {
             $recursive = $User->isRecursiveBrowserEnabled();
         } else {
             // Parameter is set, use it
-            $recursive = false;
             if ($this->request->getQuery('recursive', null) === 'true') {
                 $recursive = true;
             }
         }
         $extended = $this->request->getQuery('extended', null) === 'true';
 
-        $MY_RIGHTS = [];
-        if ($this->hasRootPrivileges === false) {
-            /** @var ContainersTable $ContainersTable */
-            //$ContainersTable = TableRegistry::getTableLocator()->get('Containers');
-            //$MY_RIGHTS = $ContainersTable->resolveChildrenOfContainerIds($this->MY_RIGHTS);
-            // ITC-2863 $this->MY_RIGHTS is already resolved and contains all containerIds a user has access to
-            $MY_RIGHTS = $this->MY_RIGHTS;
-        }
-
-        $containerIds = $this->request->getQuery('containerIds', $MY_RIGHTS);
-        if (!is_numeric($containerIds) && !is_array($containerIds)) {
-            $containerIds = ROOT_CONTAINER;
-        }
-
+        // Well, containerIds is an array, but the frontend always only sends once containerId as array like: [containerId]
+        $containerIds = $this->request->getQuery('containerIds', []);
         if (!is_array($containerIds)) {
-            $containerIds = [$containerIds];
+            $containerIds = [];
         }
+
+        // Ensure all containerIds are integers
+        $containerIds = array_map('intval', $containerIds);
 
         /** @var ContainersTable $ContainersTable */
         $ContainersTable = TableRegistry::getTableLocator()->get('Containers');
 
+        if (!empty($containerIds)) {
+            // The user explicitly requested some containerIds. So we check if the user has access to all of them.
+            if (!$this->areAllContainersReadable($containerIds)) {
+                $this->render403();
+                return;
+            }
+        }
+
         if ($recursive) {
-            //get recursive container ids
             if (empty($containerIds)) {
-                $containerIds[] = ROOT_CONTAINER;
-            }
-            $containerIdToResolve = $containerIds;
-
-            $children = $ContainersTable->getChildren($containerIdToResolve[0]);
-            $containerIdsResolved = Hash::extract($children, '{n}.id');
-            $recursiveContainerIds = [];
-            foreach ($containerIdsResolved as $containerId) {
-                if (in_array($containerId, $this->MY_RIGHTS)) {
-                    $recursiveContainerIds[] = $containerId;
+                // The user requests recursive counts, but did not specify any containerIds. So we use the containers the user has access to.
+                // This is mostly used by the dashboards to draw pie charts and other widgets.
+                $containerIds = $this->MY_RIGHTS;
+            } else {
+                // The user requests recursive counts for specified containerIds. We already checked above that the
+                // user has read permissions to all of them.
+                //
+                // The recursive behavior is used by the /browser feature.
+                // In the /browser, the user can navigate through the container tree and will only get the hosts and services
+                // of the selected container. If recursive is enabled, the user will also get the hosts and services of the
+                // child containers. This is the reason why we use ContainersTable::getChildren() in this particular case and not ContainersTable:: resolveChildrenOfContainerIds()
+                // ContainersTable:: resolveChildrenOfContainerIds() will always include the ROOT_CONTAINER, but if a
+                // user clicks on /root -> /root/avendis/ -> /root/avendis/datacenter, only hosts of the datacenter container should be counted. (or datacenter+subcontainers if recursive is enabled)
+                foreach ($containerIds as $containerId) {
+                    $children = $ContainersTable->getChildren($containerId);
+                    $containerIdsResolved = Hash::extract($children, '{n}.id');
+                    $recursiveContainerIds = [];
+                    foreach ($containerIdsResolved as $containerIdResolved) {
+                        $containerIdResolved = (int)$containerIdResolved;
+                        if (in_array($containerIdResolved, $this->MY_RIGHTS, true)) {
+                            // Only add containerIds the user has access to.
+                            // This code is a bit odd. It is required due to the face the /browser will ask for containerIds=1
+                            // on the first level. If the user wants recursive we have to include all child containers,
+                            // but we have to keep the container permissions in mind.
+                            $recursiveContainerIds[] = $containerIdResolved;
+                        }
+                    }
+                    $containerIds = array_merge($containerIds, $recursiveContainerIds);
                 }
-            }
-            $containerIds = array_merge($containerIds, $recursiveContainerIds);
-        }
-
-        //We need integers for cratedb
-        $containerIdsForQuery = [];
-        foreach ($containerIds as $containerId) {
-            $containerIdsForQuery[] = (int)$containerId;
-        }
-
-        $containerIds = $containerIdsForQuery;
-        $containerIdsForQuery = [];
-        foreach ($containerIds as $containerId) {
-            if ($this->isReadableContainer($containerId)) {
-                $containerIdsForQuery[] = $containerId;
+                $containerIds = array_unique($containerIds);
             }
         }
+
 
         $hoststatus = [];
         $servicestatus = [];
 
-        if ($this->DbBackend->isNdoUtils()) {
-            /** @var HostsTable $HostsTable */
-            $HostsTable = TableRegistry::getTableLocator()->get('Hosts');
-            $hoststatus = $HostsTable->getHostsWithStatusByConditions($containerIdsForQuery, []);
-            /** @var ServicesTable $ServicesTable */
-            $ServicesTable = TableRegistry::getTableLocator()->get('Services');
-            $servicestatus = $ServicesTable->getServicesWithStatusByConditions($containerIdsForQuery, []);
-        }
-
-        if ($this->DbBackend->isCrateDb()) {
-            throw new MissingDbBackendException('MissingDbBackendException');
+        if (empty($containerIds) && !$this->hasRootPrivileges) {
+            // Never query without containerIds for non-root users
+            $containerIds = $this->MY_RIGHTS;
         }
 
         if ($this->DbBackend->isStatusengine4()) {
             /** @var HostsTable $HostsTable */
             $HostsTable = TableRegistry::getTableLocator()->get('Hosts');
-            $hoststatus = $HostsTable->getHostsWithStatusByConditionsStatusengine3($containerIdsForQuery, []);
+            $hoststatus = $HostsTable->getHostsWithStatusByConditionsStatusengine3($containerIds, []);
             /** @var ServicesTable $ServicesTable */
             $ServicesTable = TableRegistry::getTableLocator()->get('Services');
-            $servicestatus = $ServicesTable->getServicesWithStatusByConditionsStatusengine3($containerIdsForQuery, []);
+            $servicestatus = $ServicesTable->getServicesWithStatusByConditionsStatusengine3($containerIds, []);
         }
 
         $hoststatusSummary = $HostsTable->getHostStateSummary($hoststatus, $extended);

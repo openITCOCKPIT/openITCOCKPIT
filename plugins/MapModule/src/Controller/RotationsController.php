@@ -145,7 +145,7 @@ class RotationsController extends AppController {
             $containerIds = [$containerIds];
         }
 
-        if ($this->areAllContainersReadable($containerIds)) {
+        if (!$this->areAllContainersReadable($containerIds)) {
             $this->render403();
             return;
         }

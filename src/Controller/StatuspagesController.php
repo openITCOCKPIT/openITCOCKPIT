@@ -137,6 +137,12 @@ class StatuspagesController extends AppController {
             $MY_RIGHTS = $this->MY_RIGHTS;
         }
 
+        $statuspage = $StatuspagesTable->get((int)$id);
+        if (!$this->isReadableContainer((int)$statuspage['container_id'])) {
+            $this->render403();
+            return;
+        }
+
         $statuspageViewData = $StatuspagesTable->getStatuspageForView($id, $MY_RIGHTS, $UserTime);
         $this->set('Statuspage', $statuspageViewData);
         $this->viewBuilder()->setOption('serialize', ['Statuspage']);
@@ -183,7 +189,7 @@ class StatuspagesController extends AppController {
         }
         if (!$StatuspagesTable->isPublic($id)) {
             // We don't want to be too honest at this point so that it is not possible to bruteforce existing Statuspages
-            // GitHub does this the same way, if you are not logged in you get a Not found error on private repisitories.
+            // GitHub does this the same way, if you are not logged in you get a Not found error on private repositories.
             throw new NotFoundException(__('Statuspage not found'));
         }
         $this->viewBuilder()->setLayout('statuspage_public');
@@ -220,6 +226,12 @@ class StatuspagesController extends AppController {
             }
 
             $statuspage = $StatuspagesTable->patchEntity($statuspage, $data);
+
+            if (!$this->isWritableContainer($statuspage->container_id)) {
+                $this->render403();
+                return;
+            }
+
             $statuspage->set('uuid', UUID::v4());
             $StatuspagesTable->save($statuspage);
             if ($statuspage->hasErrors()) {
@@ -257,7 +269,9 @@ class StatuspagesController extends AppController {
         if (!$StatuspagesTable->existsById($id)) {
             throw new NotFoundException('Status page not found');
         }
+
         $statuspage = $StatuspagesTable->getStatuspageForEdit($id);
+        // Check for GET request
         if (!$this->allowedByContainerId($statuspage['Statuspage']['container_id'])) {
             $this->render403();
             return;
@@ -274,6 +288,13 @@ class StatuspagesController extends AppController {
             $statuspage = $StatuspagesTable->get($id);
             $statuspage->setAccess('uuid', false);
             $statuspage = $StatuspagesTable->patchEntity($statuspage, $data);
+
+            // Check for POST request - in case the user has changed the container
+            if (!$this->isWritableContainer($statuspage->container_id)) {
+                $this->render403();
+                return;
+            }
+
             $StatuspagesTable->save($statuspage);
             if ($statuspage->hasErrors()) {
                 $this->response = $this->response->withStatus(400);

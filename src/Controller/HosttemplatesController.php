@@ -659,6 +659,8 @@ class HosttemplatesController extends AppController {
         $CommandsTable = TableRegistry::getTableLocator()->get('Commands');
         /** @var CommandargumentsTable $CommandargumentsTable */
         $CommandargumentsTable = TableRegistry::getTableLocator()->get('Commandarguments');
+        /** @var HosttemplatesTable $HosttemplatesTable */
+        $HosttemplatesTable = TableRegistry::getTableLocator()->get('Hosttemplates');
 
         //HosttemplatecommandargumentvaluesTable
 
@@ -671,6 +673,16 @@ class HosttemplatesController extends AppController {
         if ($hosttemplateId != null) {
             //User passed an hosttemplateId, so we are in a non add mode!
             //Check if the hosttemplate has defined command arguments
+
+            if (!$HosttemplatesTable->existsById($hosttemplateId)) {
+                throw new NotFoundException(__('Invalid hosttemplate'));
+            }
+
+            $hosttemplate = $HosttemplatesTable->get($hosttemplateId);
+            if (!$this->allowedByContainerId($hosttemplate->getContainerIdWithTenantContainerId())) {
+                $this->render403();
+                return;
+            }
 
             /** @var HosttemplatecommandargumentvaluesTable $HosttemplatecommandargumentvaluesTable */
             $HosttemplatecommandargumentvaluesTable = TableRegistry::getTableLocator()->get('Hosttemplatecommandargumentvalues');

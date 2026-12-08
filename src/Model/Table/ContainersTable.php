@@ -1748,4 +1748,35 @@ class ContainersTable extends Table {
             'resolvedContainers'              => $resolvedContainers
         ];
     }
+
+    /**
+     * Some tenant objects, can be used by all users of a tenant, even if the user is located in a subcontainer of the tenant.
+     * For example a user of /root/avendis/datacenter can use all objects of the tenant /root/avendis, even if the user is not located in the tenant container itself.
+     * This is, so that time periods, host groups, templates, etc. can be used by all users of a tenant.
+     *
+     * This behavior is because of it used to be like this in openITCOCKPIT 2.x (oITC V2 legacy)
+     *
+     * Returns zero if unable to find a tenant container, or ROOT_CONTAINER if the given container is the root container.
+     *
+     * @param int $containerId
+     * @return int
+     */
+    public function findTenantContainerByContainerIdLegacy(int $containerId): int {
+        if ($containerId === ROOT_CONTAINER) {
+            return ROOT_CONTAINER;
+        }
+
+        $tenantContainerId = 0;
+
+        // Get container id of the tenant container
+        // $containerId is maybe a location, devicegroup or whatever, so we need the containerId of the tenant container. (oITC V2 legacy)
+        $path = $this->getPathByIdAndCacheResult($containerId, 'findTenantContainerByContainerIdLegacy');
+
+        // Tenant containers are always possition 1 in the result array
+        // as a tenant container is the only container type that is allowed to live directly under the root container
+        if (isset($path[1]['id'])) {
+            $tenantContainerId = (int)$path[1]['id'];
+        }
+        return $tenantContainerId;
+    }
 }

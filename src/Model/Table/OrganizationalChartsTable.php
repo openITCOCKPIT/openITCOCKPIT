@@ -29,7 +29,6 @@ namespace App\Model\Table;
 
 use App\Lib\Traits\CustomValidationTrait;
 use App\Lib\Traits\PaginationAndScrollIndexTrait;
-use Cake\ORM\Query;
 use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
@@ -194,7 +193,7 @@ class OrganizationalChartsTable extends Table {
         $query = $this->unhydratedFind()
             ->innerJoinWith('OrganizationalChartNodes');
         /* if needed for details
-        ->innerJoinWith('OrganizationalChartNodes', function (Query $q) use ($MY_RIGHTS) {
+        ->innerJoinWith('OrganizationalChartNodes', function (SelectQuery $q) use ($MY_RIGHTS) {
             return $q->contain([
                 'OrganizationalChartInputConnections',
                 'OrganizationalChartOutputConnections'

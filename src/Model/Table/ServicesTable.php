@@ -36,7 +36,6 @@ use Cake\Core\Plugin;
 use Cake\Database\Expression\ComparisonExpression;
 use Cake\Database\Expression\QueryExpression;
 use Cake\Datasource\Exception\RecordNotFoundException;
-use Cake\ORM\Query;
 use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
@@ -1362,7 +1361,7 @@ class ServicesTable extends Table {
             ->where($where)
             ->contain([
                 //'Servicetemplates'                  =>
-                //    function (Query $q) {
+                //    function (SelectQuery $q) {
                 //        return $q->enableAutoFields(false)->select(['id', 'uuid', 'check_interval', 'command_id']);
                 //    },
                 'Contactgroups'                     =>
@@ -3544,7 +3543,7 @@ class ServicesTable extends Table {
      */
     public function getServiceByIdForNotificationPeriods($id) {
         // Service notification fields of the contacts
-        $contacts = function (Query $query) {
+        $contacts = function (SelectQuery $query) {
             return $query->select([
                 'Contacts.id',
                 'Contacts.name',
@@ -3558,7 +3557,7 @@ class ServicesTable extends Table {
                 'Contacts.notify_service_downtime'
             ]);
         };
-        $contactgroups = function (Query $query) use ($contacts) {
+        $contactgroups = function (SelectQuery $query) use ($contacts) {
             return $query->contain([
                 'Contacts' => $contacts
             ]);
@@ -3586,7 +3585,7 @@ class ServicesTable extends Table {
             ->contain([
                 'Contacts'         => $contacts,
                 'Contactgroups'    => $contactgroups,
-                'Servicetemplates' => function (Query $query) use ($contacts, $contactgroups) {
+                'Servicetemplates' => function (SelectQuery $query) use ($contacts, $contactgroups) {
                     return $query
                         ->select([
                             'Servicetemplates.id',
@@ -3607,7 +3606,7 @@ class ServicesTable extends Table {
                 },
                 // Host is required for the container permissions (Service::getContainerIds())
                 // and as fallback for contacts and contact groups
-                'Hosts'            => function (Query $query) use ($contacts, $contactgroups) {
+                'Hosts'            => function (SelectQuery $query) use ($contacts, $contactgroups) {
                     return $query
                         ->select([
                             'Hosts.id',
@@ -3620,7 +3619,7 @@ class ServicesTable extends Table {
                             'HostsToContainersSharing',
                             'Contacts'      => $contacts,
                             'Contactgroups' => $contactgroups,
-                            'Hosttemplates' => function (Query $query) use ($contacts, $contactgroups) {
+                            'Hosttemplates' => function (SelectQuery $query) use ($contacts, $contactgroups) {
                                 return $query
                                     ->select([
                                         'Hosttemplates.id'
@@ -3646,13 +3645,13 @@ class ServicesTable extends Table {
      * @return \App\Model\Entity\Service|null
      */
     public function getServiceContactsAndContactgroupsWithContainersById($id) {
-        $contacts = function (Query $query) {
+        $contacts = function (SelectQuery $query) {
             return $query
                 ->select([
                     'Contacts.id'
                 ])
                 ->contain([
-                    'Containers' => function (Query $query) {
+                    'Containers' => function (SelectQuery $query) {
                         return $query->select([
                             'Containers.id'
                         ]);
@@ -3660,14 +3659,14 @@ class ServicesTable extends Table {
                 ]);
         };
 
-        $contactgroups = function (Query $query) use ($contacts) {
+        $contactgroups = function (SelectQuery $query) use ($contacts) {
             return $query
                 ->select([
                     'Contactgroups.id',
                     'Contactgroups.container_id'
                 ])
                 ->contain([
-                    'Containers' => function (Query $query) {
+                    'Containers' => function (SelectQuery $query) {
                         return $query->select([
                             'Containers.id',
                             'Containers.parent_id'
@@ -3689,7 +3688,7 @@ class ServicesTable extends Table {
             ->contain([
                 'Contacts'         => $contacts,
                 'Contactgroups'    => $contactgroups,
-                'Servicetemplates' => function (Query $query) use ($contacts, $contactgroups) {
+                'Servicetemplates' => function (SelectQuery $query) use ($contacts, $contactgroups) {
                     return $query
                         ->select([
                             'Servicetemplates.id'
@@ -3701,7 +3700,7 @@ class ServicesTable extends Table {
                 },
                 // Host is required for the container permissions (Service::getContainerIds())
                 // and as fallback for contacts and contact groups
-                'Hosts'            => function (Query $query) use ($contacts, $contactgroups) {
+                'Hosts'            => function (SelectQuery $query) use ($contacts, $contactgroups) {
                     return $query
                         ->select([
                             'Hosts.id',
@@ -3712,7 +3711,7 @@ class ServicesTable extends Table {
                             'HostsToContainersSharing',
                             'Contacts'      => $contacts,
                             'Contactgroups' => $contactgroups,
-                            'Hosttemplates' => function (Query $query) use ($contacts, $contactgroups) {
+                            'Hosttemplates' => function (SelectQuery $query) use ($contacts, $contactgroups) {
                                 return $query
                                     ->select([
                                         'Hosttemplates.id'

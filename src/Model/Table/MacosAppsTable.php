@@ -31,7 +31,6 @@ use App\Lib\Traits\PaginationAndScrollIndexTrait;
 use App\Model\Entity\MacosAppsHost;
 use Cake\Database\Expression\QueryExpression;
 use Cake\Log\Log;
-use Cake\ORM\Query;
 use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\Table;
 use Cake\ORM\TableRegistry;
@@ -208,7 +207,7 @@ class MacosAppsTable extends Table {
     public function deleteUnusedApps() {
         $query = $this->deleteQuery();
         $query->delete('macos_apps')
-            ->where(function (QueryExpression $exp, Query\DeleteQuery $query) {
+            ->where(function (QueryExpression $exp) {
                 return $exp->notExists(
                     $this->find()
                         ->select(1)

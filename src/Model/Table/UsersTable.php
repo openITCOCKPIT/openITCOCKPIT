@@ -37,7 +37,6 @@ use App\Lib\Traits\PluginManagerTableTrait;
 use App\Model\Entity\Changelog;
 use App\Model\Entity\User;
 use Authentication\PasswordHasher\DefaultPasswordHasher;
-use Cake\Database\Query;
 use Cake\Datasource\EntityInterface;
 use Cake\Event\Event;
 use Cake\Log\Log;
@@ -1436,7 +1435,7 @@ class UsersTable extends Table {
     public function getLdapUsersForSync(bool $enableHydration = true) {
         $query = $this->find()
             ->contain([
-                'Usercontainerroles' => function (Query $q) {
+                'Usercontainerroles' => function (SelectQuery $q) {
                     $q->where([
                         'UsercontainerrolesMemberships.through_ldap' => 0
                     ]);

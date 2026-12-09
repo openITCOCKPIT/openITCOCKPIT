@@ -157,7 +157,8 @@ class ContactsController extends AppController {
             $requestData = $this->request->getData();
             $requestData['Contact']['uuid'] = UUID::v4();
 
-            if (!$this->allowedByContainerId($requestData['Contact']['containers']['_ids'] ?? [])) {
+
+            if (!$this->areAllContainersWritable($requestData['Contact']['containers']['_ids'] ?? [])) {
                 $this->render403();
                 return;
             }

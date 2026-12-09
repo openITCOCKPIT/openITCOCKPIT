@@ -3596,7 +3596,7 @@ class HostsController extends AppController {
                 $hosttemplateType = $host->get('host_type');
 
                 // User wants to edit a host, check if user has permission to edit the host
-                if (!$this->allowedByContainerId($host->getContainerIds(), true) || $containerId !== $host->container_id) {
+                if (!$this->allowedByContainerId($host->getContainerIds(), true)) {
                     $this->render403();
                     return;
                 }
@@ -3906,7 +3906,7 @@ class HostsController extends AppController {
         } else {
             // User wants to edit a host, check if user has permission to edit the host
             $host = $HostsTable->getHostByIdForPermissionCheck($hostId);
-            if (!$this->allowedByContainerId($host->getContainerIds(), true) || $containerId !== $host->container_id) {
+            if (!$this->allowedByContainerId($host->getContainerIds(), true)) {
                 $this->render403();
                 return;
             }

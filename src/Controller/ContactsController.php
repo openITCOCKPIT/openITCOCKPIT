@@ -246,7 +246,18 @@ class ContactsController extends AppController {
                 $contactBeforeEdit = $ContactsTable->getContactForEdit($id);
                 //Overwrite post data. User is not permitted to change container ids!
                 $requestData['Contact']['containers']['_ids'] = $contact['Contact']['containers']['_ids'];
+            } else {
+                // Containers are changeable by the user. Check if the user has write permissions to all containers of the contact.
+                $containerIds = $requestData['Contact']['containers']['_ids'] ?? [];
+                if (!empty($containerIds)) { // Keep validation errors for empty containers
+                    if (!$this->areAllContainersWritable($containerIds)) {
+                        // User has selected a container he has no write permissions for.
+                        $this->render403();
+                        return;
+                    }
+                }
             }
+
             if (!empty($requiredContainers)) {
                 //autofill required containers
                 foreach ($requiredContainers as $requiredContainerId) {

@@ -3131,6 +3131,10 @@ class ServicesController extends AppController {
         $CommandsTable = TableRegistry::getTableLocator()->get('Commands');
         /** @var CommandargumentsTable $CommandargumentsTable */
         $CommandargumentsTable = TableRegistry::getTableLocator()->get('Commandarguments');
+        /** @var ServicesTable $ServicesTable */
+        $ServicesTable = TableRegistry::getTableLocator()->get('Services');
+        /** @var HostsTable $HostsTable */
+        $HostsTable = TableRegistry::getTableLocator()->get('Hosts');
 
         if (!$CommandsTable->existsById($commandId)) {
             throw new NotFoundException(__('Invalid command'));
@@ -3141,6 +3145,17 @@ class ServicesController extends AppController {
         if ($serviceId != null) {
             //User passed an serviceId, so we are in a non add mode!
             //Check if the service has defined command arguments
+
+            if (!$ServicesTable->existsById($serviceId)) {
+                throw new NotFoundException(__('Invalid service'));
+            }
+            $service = $ServicesTable->get($serviceId);
+            $host = $HostsTable->getHostByIdForPermissionCheck($service->get('host_id'));
+            if (!$this->allowedByContainerId($host->getContainerIds())) {
+                $this->render403();
+                return;
+            }
+
 
             /** @var ServicecommandargumentvaluesTable $ServicecommandargumentvaluesTable */
             $ServicecommandargumentvaluesTable = TableRegistry::getTableLocator()->get('Servicecommandargumentvalues');
@@ -3229,7 +3244,10 @@ class ServicesController extends AppController {
         $CommandsTable = TableRegistry::getTableLocator()->get('Commands');
         /** @var CommandargumentsTable $CommandargumentsTable */
         $CommandargumentsTable = TableRegistry::getTableLocator()->get('Commandarguments');
-
+        /** @var ServicesTable $ServicesTable */
+        $ServicesTable = TableRegistry::getTableLocator()->get('Services');
+        /** @var HostsTable $HostsTable */
+        $HostsTable = TableRegistry::getTableLocator()->get('Hosts');
 
         if (!$CommandsTable->existsById($commandId)) {
             throw new NotFoundException(__('Invalid command'));
@@ -3240,6 +3258,16 @@ class ServicesController extends AppController {
         if ($serviceId != null) {
             //User passed an serviceId, so we are in a non add mode!
             //Check if the service has defined command arguments for the event handler
+
+            if (!$ServicesTable->existsById($serviceId)) {
+                throw new NotFoundException(__('Invalid service'));
+            }
+            $service = $ServicesTable->get($serviceId);
+            $host = $HostsTable->getHostByIdForPermissionCheck($service->get('host_id'));
+            if (!$this->allowedByContainerId($host->getContainerIds())) {
+                $this->render403();
+                return;
+            }
 
             /** @var ServiceeventcommandargumentvaluesTable $ServiceeventcommandargumentvaluesTable */
             $ServiceeventcommandargumentvaluesTable = TableRegistry::getTableLocator()->get('Serviceeventcommandargumentvalues');

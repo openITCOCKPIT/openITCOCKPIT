@@ -114,6 +114,8 @@ class ServicetemplatesController extends AppController {
             throw new MethodNotAllowedException();
         }
 
+        $id = (int)$id;
+
         /** @var ServicetemplatesTable $ServicetemplatesTable */
         $ServicetemplatesTable = TableRegistry::getTableLocator()->get('Servicetemplates');
 
@@ -165,6 +167,11 @@ class ServicetemplatesController extends AppController {
             $servicetemplate = $ServicetemplatesTable->newEmptyEntity();
             $servicetemplate = $ServicetemplatesTable->patchEntity($servicetemplate, $request);
             $servicetemplate->set('uuid', UUID::v4());
+
+            if (!$this->isWritableContainer($servicetemplate->container_id)) {
+                $this->render403();
+                return;
+            }
 
             $User = new User($this->getUser());
             $requestData = $this->request->getData();
@@ -249,6 +256,11 @@ class ServicetemplatesController extends AppController {
             $servicetemplateEntity->setAccess('uuid', false);
             $servicetemplateEntity = $ServicetemplatesTable->patchEntity($servicetemplateEntity, $this->request->getData('Servicetemplate'));
             $servicetemplateEntity->id = $id;
+
+            if (!$this->allowedByContainerId($servicetemplateEntity->container_id)) {
+                $this->render403();
+                return;
+            }
 
             $requestData = $this->request->getData();
 
@@ -425,6 +437,11 @@ class ServicetemplatesController extends AppController {
                     $newServicetemplateData = $newServicetemplateEntity->toArray();
                     $action = 'edit';
                 }
+
+                if (!$this->allowedByContainerId($newServicetemplateEntity->container_id)) {
+                    continue;
+                }
+
                 $ServicetemplatesTable->save($newServicetemplateEntity);
 
                 $postData[$index]['Error'] = [];
@@ -485,6 +502,10 @@ class ServicetemplatesController extends AppController {
         }
 
         $servicetemplate = $ServicetemplatesTable->get($id);
+        if (!$this->isReadableContainer($servicetemplate->container_id)) {
+            $this->render403();
+            return;
+        }
 
         $ServicetemplateFilter = new ServicetemplateFilter($this->request);
         $filter = $ServicetemplateFilter->usedByFilter();
@@ -651,17 +672,32 @@ class ServicetemplatesController extends AppController {
         $CommandsTable = TableRegistry::getTableLocator()->get('Commands');
         /** @var CommandargumentsTable $CommandargumentsTable */
         $CommandargumentsTable = TableRegistry::getTableLocator()->get('Commandarguments');
+        /** @var ServicetemplatesTable $ServicetemplatesTable */
+        $ServicetemplatesTable = TableRegistry::getTableLocator()->get('Servicetemplates');
 
         //ServicetemplatecommandargumentvaluesTable
 
         if (!$CommandsTable->existsById($commandId)) {
             throw new NotFoundException(__('Invalid command'));
         }
+
+
         $servicetemplatecommandargumentvalues = [];
+
 
         if ($servicetemplateId != null) {
             //User passed an servicetemplateId, so we are in a non add mode!
             //Check if the servicetemplate has defined command arguments
+
+            if (!$ServicetemplatesTable->existsById($servicetemplateId)) {
+                throw new NotFoundException(__('Invalid servicetemplate'));
+            }
+
+            $servicetemplate = $ServicetemplatesTable->get($servicetemplateId);
+            if (!$this->allowedByContainerId($servicetemplate->getContainerIdWithTenantContainerId())) {
+                $this->render403();
+                return;
+            }
 
             /** @var ServicetemplatecommandargumentvaluesTable $ServicetemplatecommandargumentvaluesTable */
             $ServicetemplatecommandargumentvaluesTable = TableRegistry::getTableLocator()->get('Servicetemplatecommandargumentvalues');
@@ -750,6 +786,8 @@ class ServicetemplatesController extends AppController {
         $CommandsTable = TableRegistry::getTableLocator()->get('Commands');
         /** @var CommandargumentsTable $CommandargumentsTable */
         $CommandargumentsTable = TableRegistry::getTableLocator()->get('Commandarguments');
+        /** @var ServicetemplatesTable $ServicetemplatesTable */
+        $ServicetemplatesTable = TableRegistry::getTableLocator()->get('Servicetemplates');
 
         //ServicetemplateeventcommandargumentvaluesTable
 
@@ -762,6 +800,16 @@ class ServicetemplatesController extends AppController {
         if ($servicetemplateId != null) {
             //User passed an servicetemplateId, so we are in a non add mode!
             //Check if the servicetemplate has defined command arguments for the event handler
+
+            if (!$ServicetemplatesTable->existsById($servicetemplateId)) {
+                throw new NotFoundException(__('Invalid servicetemplate'));
+            }
+
+            $servicetemplate = $ServicetemplatesTable->get($servicetemplateId);
+            if (!$this->allowedByContainerId($servicetemplate->getContainerIdWithTenantContainerId())) {
+                $this->render403();
+                return;
+            }
 
             /** @var ServicetemplateeventcommandargumentvaluesTable $ServicetemplateeventcommandargumentvaluesTable */
             $ServicetemplateeventcommandargumentvaluesTable = TableRegistry::getTableLocator()->get('Servicetemplateeventcommandargumentvalues');

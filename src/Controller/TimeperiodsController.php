@@ -173,6 +173,12 @@ class TimeperiodsController extends AppController {
         if ($this->request->is('post') && $this->isAngularJsRequest()) {
             $timeperiod = $TimeperiodsTable->newEmptyEntity();
             $timeperiod = $TimeperiodsTable->patchEntity($timeperiod, $this->request->getData('Timeperiod'));
+
+            if (!$this->isWritableContainer($timeperiod->container_id)) {
+                $this->render403();
+                return;
+            }
+
             $timeperiod->set('uuid', UUID::v4());
             $TimeperiodsTable->checkRules($timeperiod);
 

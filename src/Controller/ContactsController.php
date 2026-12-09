@@ -157,6 +157,11 @@ class ContactsController extends AppController {
             $requestData = $this->request->getData();
             $requestData['Contact']['uuid'] = UUID::v4();
 
+            if (!$this->allowedByContainerId(Hash::extract($requestData, 'Contact.Container.{n}.id'))) {
+                $this->render403();
+                return;
+            }
+
             $contact = $ContactsTable->newEmptyEntity();
             $contact = $ContactsTable->patchEntity($contact, $requestData['Contact']);
 
@@ -455,6 +460,10 @@ class ContactsController extends AppController {
                         $newContactData[$fieldToCopy] = $sourceContact[$fieldToCopy];
                     }
 
+                    if (!$this->allowedByContainerId($sourceContact['containers']['_ids'])) {
+                        continue;
+                    }
+
                     $newContactEntity = $ContactsTable->newEntity($newContactData);
                 }
 
@@ -470,6 +479,7 @@ class ContactsController extends AppController {
                     $newContactData = $newContactEntity->toArray();
                     $action = 'edit';
                 }
+
                 $ContactsTable->save($newContactEntity);
 
                 $postData[$index]['Error'] = [];
@@ -522,6 +532,14 @@ class ContactsController extends AppController {
         if (!$ContactsTable->existsById($id)) {
             throw new NotFoundException(__('Invalid contact'));
         }
+
+
+        $contactForPermission = $ContactsTable->getContactForEdit($id);
+        if (!$this->allowedByContainerId($contactForPermission['Contact']['containers']['_ids'], false)) {
+            $this->render403();
+            return;
+        }
+        unset($contactForPermission);
 
         $contact = $ContactsTable->get($id);
 

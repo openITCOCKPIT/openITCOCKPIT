@@ -306,7 +306,6 @@ class ContactsController extends AppController {
             return;
         }
 
-
         if (!$ContactsTable->allowDelete($id)) {
             $usedBy = [
                 [
@@ -460,7 +459,7 @@ class ContactsController extends AppController {
                         $newContactData[$fieldToCopy] = $sourceContact[$fieldToCopy];
                     }
 
-                    if (!$this->allowedByContainerId($sourceContact['containers']['_ids'])) {
+                    if (!$this->allowedByContainerId($newContactData['containers']['_ids'])) {
                         continue;
                     }
 

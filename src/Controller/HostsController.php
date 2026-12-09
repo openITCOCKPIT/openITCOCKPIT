@@ -1078,10 +1078,10 @@ class HostsController extends AppController {
 
             //Only use this one field to avoid data manipulation!
             $newSharingContainers = [
-                'hosts_to_containers_shring' => $this->request->getData('Host.hosts_to_containers_sharing', [])
+                'hosts_to_containers_sharing' => $this->request->getData('Host.hosts_to_containers_sharing', [])
             ];
 
-            if (!$this->areAllContainersReadable($newSharingContainers['hosts_to_containers_shring'])) {
+            if (!$this->areAllContainersReadable($newSharingContainers['hosts_to_containers_sharing']['_ids'] ?? [])) {
                 $this->render403();
                 return;
             }
@@ -4231,7 +4231,7 @@ class HostsController extends AppController {
 
             /** @var HostsTable $HostTable */
             $HostsTable = TableRegistry::getTableLocator()->get('Hosts');
-            
+
             $host = $HostsTable->getHostByIdForPermissionCheck($id);
             if (!$this->allowedByContainerId($host->getContainerIds(), false)) {
                 $this->render403();

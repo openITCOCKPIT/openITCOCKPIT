@@ -33,6 +33,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\itnovum\openITCOCKPIT\Eventlog\ExternalCommandEventlogger;
 use App\Lib\Exceptions\MissingDbBackendException;
 use App\Lib\Interfaces\DowntimehistoryHostsTableInterface;
 use App\Lib\Interfaces\DowntimehistoryServicesTableInterface;
@@ -332,6 +333,7 @@ class DowntimesController extends AppController {
                     return;
                 }
 
+                $deletedServiceDowntimes = 0;
                 if ($includeServices) {
                     $servicesInternalDowntimeIds = $DowntimeServicesTable->getServiceDowntimesByHostAndDowntime(
                         $host->get('id'),
@@ -359,6 +361,7 @@ class DowntimesController extends AppController {
                                 'serviceUuid'          => $serviceDowntimeArray['Services']['uuid'],
                                 'downtime'             => $ServiceDowntime->toArray()
                             ]);
+                            $deletedServiceDowntimes++;
                         }
                     }
                 } else {
@@ -370,6 +373,15 @@ class DowntimesController extends AppController {
                         'downtime'             => $Downtime->toArray()
                     ]);
                 }
+
+                // ITC-3897: Log the deletion with the authenticated user in the event log
+                $Eventlogger = new ExternalCommandEventlogger($this->getUser(), 'downtimes/delete');
+                $Eventlogger->logHostDowntimeDelete(
+                    $host->get('uuid'),
+                    $Downtime->toArray(),
+                    (bool)$includeServices,
+                    $deletedServiceDowntimes
+                );
                 break;
 
             default:
@@ -394,6 +406,14 @@ class DowntimesController extends AppController {
                         'serviceUuid'          => $serviceDowntimeArray['Services']['uuid'],
                         'downtime'             => $ServiceDowntime->toArray()
                     ]);
+
+                    // ITC-3897: Log the deletion with the authenticated user in the event log
+                    $Eventlogger = new ExternalCommandEventlogger($this->getUser(), 'downtimes/delete');
+                    $Eventlogger->logServiceDowntimeDelete(
+                        $host->get('uuid'),
+                        $serviceDowntimeArray['Services']['uuid'],
+                        $ServiceDowntime->toArray()
+                    );
                 }
 
                 break;

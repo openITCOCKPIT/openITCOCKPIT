@@ -1,0 +1,159 @@
+<?php
+// Copyright (C) 2015-2025  it-novum GmbH
+// Copyright (C) 2025-today AVENDIS GmbH
+//
+// This file is dual licensed
+//
+// 1.
+//     This program is free software: you can redistribute it and/or modify
+//     it under the terms of the GNU General Public License as published by
+//     the Free Software Foundation, version 3 of the License.
+//
+//     This program is distributed in the hope that it will be useful,
+//     but WITHOUT ANY WARRANTY; without even the implied warranty of
+//     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+//     GNU General Public License for more details.
+//
+//     You should have received a copy of the GNU General Public License
+//     along with this program.  If not, see <http://www.gnu.org/licenses/>.
+//
+// 2.
+//     If you purchased an openITCOCKPIT Enterprise Edition you can use this file
+//     under the terms of the openITCOCKPIT Enterprise Edition license agreement.
+//     License agreement and license key will be shipped with the order
+//     confirmation.
+
+declare(strict_types=1);
+
+namespace App\itnovum\openITCOCKPIT\Eventlog;
+
+/**
+ * ITC-3897
+ * Central registry of all event log types.
+ * Translation, icon, color and category of a type are defined here and nowhere else.
+ */
+class EventlogTypes {
+
+    // Category: user
+    public const LOGIN = 'login';
+    public const USER_DELETE = 'user_delete';
+    public const USER_PASSWORD_CHANGE = 'user_password_change';
+
+    // Category: downtime
+    public const HOST_DOWNTIME_CREATE = 'host_downtime_create';
+    public const SERVICE_DOWNTIME_CREATE = 'service_downtime_create';
+    public const HOST_DOWNTIME_DELETE = 'host_downtime_delete';
+    public const SERVICE_DOWNTIME_DELETE = 'service_downtime_delete';
+
+    public const CATEGORY_USER = 'user';
+    public const CATEGORY_DOWNTIME = 'downtime';
+    public const CATEGORY_ACKNOWLEDGEMENT = 'acknowledgement';
+    public const CATEGORY_NOTIFICATION = 'notification';
+    public const CATEGORY_CHECK = 'check';
+    public const CATEGORY_SYSTEM = 'system';
+
+    /**
+     * @return array<string, array{translation: string, category: string, icon: string[], iconPdf: string, className: string}>
+     */
+    public static function getDefinitions(): array {
+        return [
+            self::LOGIN                => [
+                'translation' => __('User Login'),
+                'category'    => self::CATEGORY_USER,
+                'icon'        => ['fas', 'door-open'],
+                'iconPdf'     => 'fa fa-door-open',
+                'className'   => 'text-success'
+            ],
+            self::USER_DELETE          => [
+                'translation' => __('User Delete'),
+                'category'    => self::CATEGORY_USER,
+                'icon'        => ['fas', 'trash'],
+                'iconPdf'     => 'fa fa-trash',
+                'className'   => 'text-danger'
+            ],
+            self::USER_PASSWORD_CHANGE => [
+                'translation' => __('User Password Change'),
+                'category'    => self::CATEGORY_USER,
+                'icon'        => ['fas', 'key'],
+                'iconPdf'     => 'fa fa-key',
+                'className'   => 'text-primary'
+            ],
+            self::HOST_DOWNTIME_CREATE => [
+                'translation' => __('Host downtime created'),
+                'category'    => self::CATEGORY_DOWNTIME,
+                'icon'        => ['fas', 'power-off'],
+                'iconPdf'     => 'fa fa-power-off',
+                'className'   => 'text-primary'
+            ],
+            self::HOST_DOWNTIME_DELETE    => [
+                'translation' => __('Host downtime deleted'),
+                'category'    => self::CATEGORY_DOWNTIME,
+                'icon'        => ['fas', 'power-off'],
+                'iconPdf'     => 'fa fa-power-off',
+                'className'   => 'text-danger'
+            ],
+            self::SERVICE_DOWNTIME_DELETE => [
+                'translation' => __('Service downtime deleted'),
+                'category'    => self::CATEGORY_DOWNTIME,
+                'icon'        => ['fas', 'power-off'],
+                'iconPdf'     => 'fa fa-power-off',
+                'className'   => 'text-danger'
+            ],
+            self::SERVICE_DOWNTIME_CREATE => [
+                'translation' => __('Service downtime created'),
+                'category'    => self::CATEGORY_DOWNTIME,
+                'icon'        => ['fas', 'power-off'],
+                'iconPdf'     => 'fa fa-power-off',
+                'className'   => 'text-info'
+            ],
+        ];
+    }
+
+    /**
+     * @return string[]
+     */
+    public static function getTypes(): array {
+        return array_keys(self::getDefinitions());
+    }
+
+    /**
+     * @return array<string, string> type => translation
+     */
+    public static function getTranslations(): array {
+        $translations = [];
+        foreach (self::getDefinitions() as $type => $definition) {
+            $translations[$type] = $definition['translation'];
+        }
+        return $translations;
+    }
+
+    /**
+     * @return array<string, array{icon: string[], iconPdf: string, className: string}>
+     */
+    public static function getIconClasses(): array {
+        $iconClasses = [];
+        foreach (self::getDefinitions() as $type => $definition) {
+            $iconClasses[$type] = [
+                'icon'      => $definition['icon'],
+                'iconPdf'   => $definition['iconPdf'],
+                'className' => $definition['className']
+            ];
+        }
+        return $iconClasses;
+    }
+
+    /**
+     * @return array<string, string> type => category
+     */
+    public static function getCategories(): array {
+        $categories = [];
+        foreach (self::getDefinitions() as $type => $definition) {
+            $categories[$type] = $definition['category'];
+        }
+        return $categories;
+    }
+
+    public static function exists(string $type): bool {
+        return isset(self::getDefinitions()[$type]);
+    }
+}

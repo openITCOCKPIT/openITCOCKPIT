@@ -81,8 +81,10 @@ class EventlogsTable extends Table {
             'joinTable' => 'eventlogs_to_containers'
         ]);
 
+        // ITC-3897: user who triggered the event. No foreign key, the user may get deleted later.
         $this->belongsTo('Users', [
-            'foreignKey' => 'object_id'
+            'foreignKey' => 'user_id',
+            'joinType'   => 'LEFT'
         ]);
 
     }
@@ -106,10 +108,25 @@ class EventlogsTable extends Table {
             ->requirePresence('model', 'create')
             ->notEmptyString('model');
 
+        // object_id = 0 is allowed for model = System (instance wide commands)
         $validator
             ->integer('object_id')
             ->requirePresence('object_id', 'create')
             ->notEmptyString('object_id');
+
+        $validator
+            ->integer('user_id')
+            ->allowEmptyString('user_id');
+
+        $validator
+            ->scalar('user_name')
+            ->maxLength('user_name', 255)
+            ->allowEmptyString('user_name');
+
+        $validator
+            ->scalar('user_email')
+            ->maxLength('user_email', 255)
+            ->allowEmptyString('user_email');
 
         $validator
             ->scalar('name')
@@ -146,8 +163,13 @@ class EventlogsTable extends Table {
             'model',
             'type',
             'object_id',
-            'name'       => $query->expr('IF(Users.email IS NULL, Eventlogs.name, CONCAT(Users.firstname, " ", Users.lastname))'),
-            'user_email' => $query->expr('IF(Users.email IS NOT NULL, Users.email, NULL)'),
+            'user_id',
+            // For user events the object is the user itself, so show the current name if the user still exists
+            'name'        => $query->expr('IF(Eventlogs.model = "User" AND Users.id IS NOT NULL, CONCAT(Users.firstname, " ", Users.lastname), Eventlogs.name)'),
+            // User who triggered the event: current values if the user still exists, otherwise the snapshot
+            'user_name'   => $query->expr('IF(Users.id IS NOT NULL, CONCAT(Users.firstname, " ", Users.lastname), Eventlogs.user_name)'),
+            'user_email'  => $query->expr('IF(Users.id IS NOT NULL, Users.email, Eventlogs.user_email)'),
+            'user_exists' => $query->expr('IF(Users.id IS NOT NULL, 1, 0)'),
             'data',
             'created'
         ])->contain(['Containers', 'Users']);
@@ -231,26 +253,31 @@ class EventlogsTable extends Table {
      *
      * @param string $type
      * @param string $model
-     * @param int $objectId
-     * @param string $name
-     * @param string $data
-     * @param array $container_ids
-     * @param bool $dataIsJSon
+     * @param int $objectId 0 is allowed (model = System)
+     * @param string $name Name of the object at the time of the event
+     * @param string $data JSON
+     * @param array|int $container_ids
+     * @param int|null $userId User who triggered the event
+     * @param string|null $userName Snapshot of the user's full name
+     * @param string|null $userEmail Snapshot of the user's email
      * @return bool
      */
-    public function saveNewEntity($type, $model, $objectId, $name, $data, $container_ids) {
+    public function saveNewEntity($type, $model, $objectId, $name, $data, $container_ids, ?int $userId = null, ?string $userName = null, ?string $userEmail = null) {
 
         if (!is_array($container_ids)) {
             $container_ids = [$container_ids];
         }
 
-        if (!empty($type) && !empty($model) && !empty($objectId) && !empty($name) && !empty($data) && !empty($container_ids)) {
+        if (!empty($type) && !empty($model) && is_numeric($objectId) && !empty($name) && !empty($data) && !empty($container_ids)) {
 
             $eventlog = $this->newEmptyEntity();
             $eventlog = $this->patchEntity($eventlog, [
                 'type'       => $type,
                 'model'      => $model,
-                'object_id'  => $objectId,
+                'object_id'  => (int)$objectId,
+                'user_id'    => $userId,
+                'user_name'  => $userName !== null ? mb_substr($userName, 0, 255) : null,
+                'user_email' => $userEmail !== null ? mb_substr($userEmail, 0, 255) : null,
                 'name'       => $name,
                 'containers' => [
                     '_ids' => $container_ids

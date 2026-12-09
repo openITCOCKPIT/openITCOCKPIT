@@ -115,10 +115,10 @@ $css = \App\itnovum\openITCOCKPIT\Core\AngularJS\PdfAssets::getCssFiles();
                     </td>
                     <?php if (in_array('login', $logTypes) || in_array('user_delete', $logTypes) || in_array('user_password_change', $logTypes)): ?>
                         <td>
-                            <?php if ($event['recordExists']): ?>
+                            <?php if ($event['user_exists']): ?>
                                 <?= h($event['user_email']); ?>
                             <?php else: ?>
-                                <s><?= h($event['data']['user_email']); ?></s>
+                                <s><?= h($event['user_email']); ?></s>
                             <?php endif; ?>
                         </td>
                     <?php endif; ?>

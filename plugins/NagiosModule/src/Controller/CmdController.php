@@ -32,6 +32,7 @@ declare(strict_types=1);
 
 namespace NagiosModule\Controller;
 
+use App\itnovum\openITCOCKPIT\Eventlog\ExternalCommandEventlogger;
 use App\itnovum\openITCOCKPIT\Monitoring\Naemon\ExternalCommands;
 use Cake\Http\Exception\BadRequestException;
 use Cake\Http\Exception\MethodNotAllowedException;
@@ -227,6 +228,7 @@ class CmdController extends AppController {
             throw new BadRequestException();
         }
         $externalNaemonCommands = new ExternalCommands();
+        $Eventlogger = new ExternalCommandEventlogger($this->getUser(), 'submit_bulk_naemon');
         foreach ($data as $value) {
             switch ($value['command']) {
                 case 'rescheduleHost':
@@ -284,6 +286,9 @@ class CmdController extends AppController {
             if (!$result) {
                 throw new BadRequestException('Could not send command');
             }
+
+            // ITC-3897: Log the command with the authenticated user in the event log
+            $Eventlogger->logSubmitBulkNaemon($value);
         }
         $this->set('message', __('Commands added successfully to queue'));
         $this->viewBuilder()->setOption('serialize', [

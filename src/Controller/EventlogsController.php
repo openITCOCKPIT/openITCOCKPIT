@@ -33,6 +33,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\itnovum\openITCOCKPIT\Eventlog\EventlogTypes;
 use App\itnovum\openITCOCKPIT\Filter\EventlogsFilter;
 use App\Model\Table\EventlogsTable;
 use Cake\ORM\TableRegistry;
@@ -59,7 +60,7 @@ class EventlogsController extends AppController {
             $MY_RIGHTS = [];
         }
 
-        $logTypes = $this->request->getQuery('types', []);
+        $logTypes = $this->getRequestedLogTypes();
 
         $all_events = [];
         if (!empty($logTypes)) {
@@ -70,6 +71,7 @@ class EventlogsController extends AppController {
             $changeTimestamp = $event['created']->getTimestamp();
             $all_events[$index]['time'] = $UserTime->format($changeTimestamp);
             $all_events[$index]['recordExists'] = $EventlogsTable->recordExists($event['model'], $event['object_id']);
+            $all_events[$index]['user_exists'] = (bool)$event['user_exists'];
             $dataJson = json_decode($all_events[$index]['data'], true);
             if (json_last_error() === JSON_ERROR_NONE) {
                 $all_events[$index]['data'] = $dataJson;
@@ -102,7 +104,7 @@ class EventlogsController extends AppController {
             $MY_RIGHTS = [];
         }
 
-        $logTypes = $this->request->getQuery('types', []);
+        $logTypes = $this->getRequestedLogTypes();
 
         $all_events = [];
         if (!empty($logTypes)) {
@@ -116,6 +118,7 @@ class EventlogsController extends AppController {
             $changeTimestamp = $event['created']->getTimestamp();
             $all_events[$index]['time'] = $UserTime->format($changeTimestamp);
             $all_events[$index]['recordExists'] = $EventlogsTable->recordExists($event['model'], $event['object_id']);
+            $all_events[$index]['user_exists'] = (bool)$event['user_exists'];
             $dataJson = json_decode($all_events[$index]['data'], true);
             if (json_last_error() === JSON_ERROR_NONE) {
                 $all_events[$index]['data'] = $dataJson;
@@ -151,7 +154,7 @@ class EventlogsController extends AppController {
             $MY_RIGHTS = [];
         }
 
-        $logTypes = $this->request->getQuery('types', []);
+        $logTypes = $this->getRequestedLogTypes();
 
         $events = [];
         if (!empty($logTypes)) {
@@ -168,7 +171,6 @@ class EventlogsController extends AppController {
         foreach ($events as $index => $event) {
             $changeTimestamp = $event['created']->getTimestamp();
             $events[$index]['time'] = $UserTime->format($changeTimestamp);
-            $recordExists = $EventlogsTable->recordExists($event['model'], $event['object_id']);
             $dataJson = json_decode($event['data'], true);
             if (json_last_error() === JSON_ERROR_NONE) {
                 $events[$index]['data'] = $dataJson;
@@ -180,11 +182,8 @@ class EventlogsController extends AppController {
             ];
 
             if (in_array('login', $logTypes) || in_array('user_delete', $logTypes) || in_array('user_password_change', $logTypes)) {
-                if ($recordExists) {
-                    $all_events[$index][] = $event['user_email'];
-                } else {
-                    $all_events[$index][] = $events[$index]['data']['user_email'];
-                }
+                // Current email if the user still exists, otherwise the snapshot from the eventlogs table (ITC-3897)
+                $all_events[$index][] = $event['user_email'];
             }
             $all_events[$index][] = $events[$index]['time'];
 
@@ -215,33 +214,28 @@ class EventlogsController extends AppController {
             ]);
     }
 
+    /**
+     * ITC-3897: No type selected means all known event types
+     *
+     * @return string[]
+     */
+    private function getRequestedLogTypes(): array {
+        $logTypes = $this->request->getQuery('types', []);
+        if (!is_array($logTypes)) {
+            $logTypes = [$logTypes];
+        }
+        if (empty($logTypes)) {
+            return EventlogTypes::getTypes();
+        }
+        return $logTypes;
+    }
+
     private function getTypeTranslations() {
-        return [
-            'login'                => __('User Login'),
-            'user_delete'          => __('User Delete'),
-            'user_password_change' => __('User Password Change'),
-        ];
+        return EventlogTypes::getTranslations();
     }
 
     private function getTypeIconClasses() {
-        return [
-            'login'                => [
-                'icon'      => ['fas', 'door-open'],
-                'iconPdf'   => 'fa fa-door-open',
-                'className' => 'text-success'
-            ],
-            'user_delete'          => [
-                'icon'      => ['fas', 'trash'],
-                'iconPdf'   => 'fa fa-trash',
-                'className' => 'text-danger'
-            ],
-            'user_password_change' => [
-                'icon'      => ['fas', 'key'],
-                'iconPdf'   => 'fa fa-key',
-                'className' => 'text-primary'
-            ],
-        ];
-
+        return EventlogTypes::getIconClasses();
     }
 
 }

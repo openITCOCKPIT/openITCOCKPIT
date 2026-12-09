@@ -93,7 +93,7 @@ MYSQL_ONLINE=0
 
 set +e
 while [ "$COUNTER" -lt 30 ]; do
-    if mysqladmin --defaults-extra-file="$INIFILE" ping --silent >/dev/null 2>&1; then
+    if mysqladmin --defaults-extra-file="$DUMPINIFILE" ping --silent >/dev/null 2>&1; then
         echo "MySQL is online."
         MYSQL_ONLINE=1
         break

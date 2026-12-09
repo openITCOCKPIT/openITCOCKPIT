@@ -158,9 +158,13 @@ class ContactsController extends AppController {
             $requestData['Contact']['uuid'] = UUID::v4();
 
 
-            if (!$this->areAllContainersWritable($requestData['Contact']['containers']['_ids'] ?? [])) {
-                $this->render403();
-                return;
+            $containerIds = $requestData['Contact']['containers']['_ids'] ?? [];
+            if (!empty($containerIds)) { // otherwise we will not get validation errors for empty containers
+                if (!$this->areAllContainersWritable($containerIds)) {
+                    // User has selected a container he has no write permissions for.
+                    $this->render403();
+                    return;
+                }
             }
 
             $contact = $ContactsTable->newEmptyEntity();

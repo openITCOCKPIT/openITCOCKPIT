@@ -157,7 +157,7 @@ class ContactsController extends AppController {
             $requestData = $this->request->getData();
             $requestData['Contact']['uuid'] = UUID::v4();
 
-            if (!$this->allowedByContainerId(Hash::extract($requestData, 'Contact.Container.{n}.id'))) {
+            if (!$this->allowedByContainerId($requestData['Contact']['containers']['_ids'] ?? [])) {
                 $this->render403();
                 return;
             }
@@ -305,7 +305,6 @@ class ContactsController extends AppController {
             $this->render403();
             return;
         }
-
 
         if (!$ContactsTable->allowDelete($id)) {
             $usedBy = [
@@ -460,7 +459,7 @@ class ContactsController extends AppController {
                         $newContactData[$fieldToCopy] = $sourceContact[$fieldToCopy];
                     }
 
-                    if (!$this->allowedByContainerId($sourceContact['containers']['_ids'])) {
+                    if (!$this->allowedByContainerId($newContactData['containers']['_ids'])) {
                         continue;
                     }
 
@@ -623,7 +622,8 @@ class ContactsController extends AppController {
         $timePeriods = [];
         if (!empty($this->request->getData('container_ids', []))) {
             $containerIds = $this->request->getData('container_ids', []);
-            if (!$this->areAllContainersReadable($containerIds)) {
+            // user can edit contacts even if they don't have write permissions to all containers
+            if (!$this->allowedByContainerId($containerIds, false)) {
                 $this->render403();
                 return;
             }
@@ -661,7 +661,8 @@ class ContactsController extends AppController {
             $containerIds = [$containerIds];
         }
 
-        if (!$this->areAllContainersReadable($containerIds)) {
+        // user can edit contacts even if they don't have write permissions to all containers
+        if (!$this->allowedByContainerId($containerIds, false)) {
             $this->render403();
             return;
         }

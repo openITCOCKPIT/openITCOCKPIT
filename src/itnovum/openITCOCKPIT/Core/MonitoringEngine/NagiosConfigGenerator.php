@@ -1914,7 +1914,7 @@ class NagiosConfigGenerator {
                         $includedHostIds[] = $host->get('id');
                     } else {
                         $escalationHosts['excluded'][] = $host->get('uuid');
-                        $excludedHostIds = $host->get('id');
+                        $excludedHostIds[] = $host->get('id');
                     }
                 }
             }

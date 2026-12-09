@@ -135,6 +135,11 @@ class HostdependenciesController extends AppController {
             $validateRequestEntity = $HostdependenciesTable->newEntity($this->request->getData('Hostdependency'));
             $validateRequestEntity->set('uuid', UUID::v4());
 
+            if (!$this->isWritableContainer($validateRequestEntity->container_id)) {
+                $this->render403();
+                return;
+            }
+
             if ($validateRequestEntity->hasErrors()) {
                 $this->response = $this->response->withStatus(400);
                 $this->set('error', $validateRequestEntity->getErrors());

@@ -25,7 +25,9 @@
 
 namespace App\Model\Entity;
 
+use App\Model\Table\ContainersTable;
 use Cake\ORM\Entity;
+use Cake\ORM\TableRegistry;
 
 /**
  * Servicetemplate Entity
@@ -370,5 +372,27 @@ class Servicetemplate extends Entity {
             $servicegroups[] = $servicegroup->get('uuid');
         }
         return implode(',', $servicegroups);
+    }
+
+    /**
+     * This is used for permission checks.
+     * @return int[]
+     */
+    public function getContainerIdWithTenantContainerId(): array {
+        /** @var ContainersTable $ContainersTable */
+        $ContainersTable = TableRegistry::getTableLocator()->get('Containers');
+
+        if (empty($this->container_id)) {
+            // Not selected or unsaved or whatever
+            return [0];
+        }
+
+        if ($this->container_id === ROOT_CONTAINER) {
+            return [ROOT_CONTAINER];
+        }
+
+        // V2 legacy lookup
+        $tenantContainerId = $ContainersTable->findTenantContainerByContainerIdLegacy($this->container_id);
+        return array_unique([(int)$this->container_id, $tenantContainerId]);
     }
 }

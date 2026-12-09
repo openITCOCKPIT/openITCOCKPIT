@@ -22,7 +22,6 @@
 //     under the terms of the openITCOCKPIT Enterprise Edition license agreement.
 //     License agreement and license key will be shipped with the order
 //     confirmation.
-//
 
 namespace App\Model\Table;
 
@@ -107,6 +106,7 @@ class CalendarsTable extends Table {
         $validator
             ->scalar('name')
             ->maxLength('name', 255)
+            ->requirePresence('name', 'create')
             ->allowEmptyString('name', null, false)
             ->add('name', 'unique', [
                 'rule'     => 'validateUnique',
@@ -116,8 +116,9 @@ class CalendarsTable extends Table {
 
         $validator
             ->scalar('container_id')
+            ->requirePresence('name', 'create')
             ->allowEmptyString('container_id', null, false)
-            ->greaterThan('container_id', 0);
+            ->greaterThan('container_id', 0, __('You need to select at least one container'));
 
         $validator
             ->scalar('description')

@@ -686,6 +686,17 @@ class HostsController extends AppController {
 
             $host = $HostsTable->newEntity($hostData);
 
+            if (!$this->isWritableContainer($host->container_id)) {
+                $this->render403();
+                return;
+            }
+
+            // A user only need read permission for sharing containers (see self::loadElementsByContainerId)
+            if (!$this->areAllContainersReadable($host->getContainerIds())) {
+                $this->render403();
+                return;
+            }
+
             $HostsTable->save($host);
             if ($host->hasErrors()) {
                 $this->response = $this->response->withStatus(400);
@@ -758,6 +769,8 @@ class HostsController extends AppController {
         if (!$this->isApiRequest()) {
             throw new MethodNotAllowedException();
         }
+
+        $id = (int)$id;
 
         /** @var HostsTable $HostsTable */
         $HostsTable = TableRegistry::getTableLocator()->get('Hosts');
@@ -876,7 +889,14 @@ class HostsController extends AppController {
             if ($HostContainersPermissions->isPrimaryContainerChangeable() === false) {
                 //Overwrite post data. User is not permitted to set a new primary container id!
                 $requestData['Host']['container_id'] = $host['Host']['container_id'];
+            } else {
+                // User can change the primary container, but we need to check if the user has write permissions
+                if (!$this->isWritableContainer((int)$requestData['Host']['container_id'])) {
+                    $this->render403();
+                    return;
+                }
             }
+
 
             if ($HostContainersPermissions->allowSharing($this->MY_RIGHTS, $host['Host']['host_type']) === false) {
                 //Overwrite post data. User is not permitted to set new shared containers
@@ -1058,10 +1078,18 @@ class HostsController extends AppController {
 
             //Only use this one field to avoid data manipulation!
             $newSharingContainers = [
-                'hosts_to_containers_sharing' => $this->request->getData('Host.hosts_to_containers_sharing')
+                'hosts_to_containers_sharing' => $this->request->getData('Host.hosts_to_containers_sharing', [])
             ];
 
+            if (!$this->areAllContainersReadable($newSharingContainers['hosts_to_containers_sharing']['_ids'] ?? [])) {
+                $this->render403();
+                return;
+            }
+
             //Always add primary container
+            $hostEntity->setAccess('id', false);
+            $hostEntity->setAccess('container_id', false);
+            $hostEntity->setAccess('uuid', false);
             $newSharingContainers['hosts_to_containers_sharing']['_ids'][] = $hostEntity->get('container_id');
 
             $hostEntity = $HostsTable->patchEntity($hostEntity, $newSharingContainers);
@@ -1074,7 +1102,6 @@ class HostsController extends AppController {
             } else {
                 //No errors
 
-                // @todo fix changelog
                 /** @var  ChangelogsTable $ChangelogsTable */
                 $ChangelogsTable = TableRegistry::getTableLocator()->get('Changelogs');
                 $requestData = $this->request->getData();
@@ -1453,6 +1480,9 @@ class HostsController extends AppController {
                     $hostArray['hosttemplate_flap_detection_on_unreachable'] = $hosttemplate['Hosttemplate']['flap_detection_on_unreachable'];
 
                     $hostObject = $HostsTable->get($hostId);
+                    $hostObject->setAccess('id', false);
+                    $hostObject->setAccess('uuid', false);
+                    $hostObject->setAccess('container_id', false);
 
                     $hostObject = $HostsTable->patchEntity($hostObject, $hostArray);
                     $HostsTable->save($hostObject);
@@ -1845,6 +1875,10 @@ class HostsController extends AppController {
 
                     /** @var \App\Model\Entity\Host $sourceHost */
                     $sourceHost = $HostsTable->getHostDetailsForCopy($host2copyData['Source']['id']);
+
+                    if (!$this->isWritableContainer($sourceHost->container_id)) {
+                        continue;
+                    }
 
                     $hostDefaultValues = $sourceHost->extract([
                             'command_id',
@@ -3562,7 +3596,7 @@ class HostsController extends AppController {
                 $hosttemplateType = $host->get('host_type');
 
                 // User wants to edit a host, check if user has permission to edit the host
-                if (!$this->allowedByContainerId($host->getContainerIds(), true) || $containerId !== $host->container_id) {
+                if (!$this->allowedByContainerId($host->getContainerIds(), true)) {
                     $this->render403();
                     return;
                 }
@@ -3697,6 +3731,10 @@ class HostsController extends AppController {
 
         $hosttemplate = $HosttemplatesTable->getHosttemplateForEdit($hosttemplateId);
 
+        if (!$this->isReadableContainer($hosttemplate['Hosttemplate']['container_id'])) {
+            $this->render403();
+            return;
+        }
 
         $this->set('hosttemplate', $hosttemplate);
         $this->viewBuilder()->setOption('serialize', ['hosttemplate']);
@@ -3753,6 +3791,8 @@ class HostsController extends AppController {
         $CommandsTable = TableRegistry::getTableLocator()->get('Commands');
         /** @var CommandargumentsTable $CommandargumentsTable */
         $CommandargumentsTable = TableRegistry::getTableLocator()->get('Commandarguments');
+        /** @var HostsTable $HostsTable */
+        $HostsTable = TableRegistry::getTableLocator()->get('Hosts');
 
         if (!$CommandsTable->existsById($commandId)) {
             throw new NotFoundException(__('Invalid command'));
@@ -3763,6 +3803,12 @@ class HostsController extends AppController {
         if ($hostId != null) {
             //User passed an hostId, so we are in a non add mode!
             //Check if the host has defined command arguments
+
+            $host = $HostsTable->getHostByIdForPermissionCheck($hostId);
+            if (!$this->allowedByContainerId($host->getContainerIds(), true)) {
+                $this->render403();
+                return;
+            }
 
             /** @var HostcommandargumentvaluesTable $HostcommandargumentvaluesTable */
             $HostcommandargumentvaluesTable = TableRegistry::getTableLocator()->get('Hostcommandargumentvalues');
@@ -3860,7 +3906,7 @@ class HostsController extends AppController {
         } else {
             // User wants to edit a host, check if user has permission to edit the host
             $host = $HostsTable->getHostByIdForPermissionCheck($hostId);
-            if (!$this->allowedByContainerId($host->getContainerIds(), true) || $containerId !== $host->container_id) {
+            if (!$this->allowedByContainerId($host->getContainerIds(), true)) {
                 $this->render403();
                 return;
             }
@@ -4055,6 +4101,12 @@ class HostsController extends AppController {
                 throw new NotFoundException(__('Invalid sla'));
             }
 
+            $host = $HostsTable->getHostByIdForPermissionCheck($id);
+            if (!$this->allowedByContainerId($host->getContainerIds(), false)) {
+                $this->render403();
+                return;
+            }
+
             $SlaInformation = $SlasTable->getMinSlaStatusInformationByHostIdAndSlaId($id, $sla_id);
             $slaOverview = [
                 'state'          => 'not_available',
@@ -4176,6 +4228,16 @@ class HostsController extends AppController {
         $id = $this->request->getQuery('id');
         $isarFlowInformationExists = false;
         if (Plugin::isLoaded('IsarFlowModule')) {
+
+            /** @var HostsTable $HostTable */
+            $HostsTable = TableRegistry::getTableLocator()->get('Hosts');
+
+            $host = $HostsTable->getHostByIdForPermissionCheck($id);
+            if (!$this->allowedByContainerId($host->getContainerIds(), false)) {
+                $this->render403();
+                return;
+            }
+
             /** @var IsarflowHostsTable $IsarflowHostsTable */
             $IsarflowHostsTable = TableRegistry::getTableLocator()->get('IsarFlowModule.IsarflowHosts');
             $isarFlowInformationExists = $IsarflowHostsTable->existsByHostId($id);

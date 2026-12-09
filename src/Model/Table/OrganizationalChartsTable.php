@@ -29,7 +29,6 @@ namespace App\Model\Table;
 
 use App\Lib\Traits\CustomValidationTrait;
 use App\Lib\Traits\PaginationAndScrollIndexTrait;
-use Cake\ORM\Query;
 use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
@@ -262,15 +261,23 @@ class OrganizationalChartsTable extends Table {
                 'OrganizationalChartConnections'
             ]);
         if (!empty($MY_RIGHTS)) {
-            //$query->where(['OrganizationalChartNodes.container_id IN' => $MY_RIGHTS]);
-            $query->where($query->expr(
-                'EXISTS (
-                    SELECT ocs.organizational_chart_id
-                    FROM `organizational_chart_nodes` ocs
-                    WHERE ocs.organizational_chart_id = `OrganizationalCharts`.`id`
-                      AND ocs.container_id IN (' . implode(',', $MY_RIGHTS) . ')
-                )'
-            ));
+            $rightsList = implode(',', array_map('intval', $MY_RIGHTS));
+
+            $query->where(function ($exp) use ($rightsList) {
+                return $exp->or([
+                    // Nodes exist and at least one matches the user's permissions
+                    'EXISTS (
+                SELECT 1 FROM `organizational_chart_nodes` ocs
+                WHERE ocs.organizational_chart_id = `OrganizationalCharts`.`id`
+                AND ocs.container_id IN (' . $rightsList . ')
+            )',
+                    // No nodes exist for this organizational chart at all
+                    'NOT EXISTS (
+                SELECT 1 FROM `organizational_chart_nodes` ocs_empty
+                WHERE ocs_empty.organizational_chart_id = `OrganizationalCharts`.`id`
+            )'
+                ]);
+            });
         }
 
         $query->where(['OrganizationalCharts.id' => $organizationalChartId])

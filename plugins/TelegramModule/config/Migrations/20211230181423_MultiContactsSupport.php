@@ -39,9 +39,6 @@ class MultiContactsSupport extends BaseMigration {
                     'null'    => false,
                 ])
                 ->addPrimaryKey('contact_uuid')
-                ->addForeignKey('contact_uuid', 'contacts', 'uuid', [
-                    'delete' => 'cascade'
-                ])
                 ->create();
         }
         if ($this->hasTable('telegram_settings')) {

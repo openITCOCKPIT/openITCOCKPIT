@@ -45,6 +45,10 @@ class EventlogTypes {
     public const HOST_DOWNTIME_DELETE = 'host_downtime_delete';
     public const SERVICE_DOWNTIME_DELETE = 'service_downtime_delete';
 
+    // Category: acknowledgement
+    public const HOST_ACK_CREATE = 'host_ack_create';
+    public const HOST_ACK_DELETE = 'host_ack_delete';
+
     public const CATEGORY_USER = 'user';
     public const CATEGORY_DOWNTIME = 'downtime';
     public const CATEGORY_ACKNOWLEDGEMENT = 'acknowledgement';
@@ -105,6 +109,20 @@ class EventlogTypes {
                 'icon'        => ['fas', 'power-off'],
                 'iconPdf'     => 'fa fa-power-off',
                 'className'   => 'text-info'
+            ],
+            self::HOST_ACK_CREATE         => [
+                'translation' => __('Host acknowledged'),
+                'category'    => self::CATEGORY_ACKNOWLEDGEMENT,
+                'icon'        => ['fas', 'user'],
+                'iconPdf'     => 'fa fa-user',
+                'className'   => 'text-primary'
+            ],
+            self::HOST_ACK_DELETE         => [
+                'translation' => __('Host acknowledgement deleted'),
+                'category'    => self::CATEGORY_ACKNOWLEDGEMENT,
+                'icon'        => ['fas', 'user'],
+                'iconPdf'     => 'fa fa-user',
+                'className'   => 'text-danger'
             ],
         ];
     }

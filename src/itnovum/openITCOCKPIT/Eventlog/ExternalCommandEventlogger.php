@@ -34,6 +34,8 @@ use App\Model\Table\ServicesTable;
 use Authentication\IdentityInterface;
 use Cake\Log\Log;
 use Cake\ORM\TableRegistry;
+use itnovum\openITCOCKPIT\Core\DbBackend;
+use itnovum\openITCOCKPIT\Core\HoststatusFields;
 
 /**
  * ITC-3897
@@ -108,6 +110,16 @@ class ExternalCommandEventlogger {
                         (string)($value['author'] ?? '')
                     );
 
+                case 'submitHoststateAck':
+                    return $this->logHostAckCreate(
+                        (string)$value['hostUuid'],
+                        (string)($value['hostAckType'] ?? 'hostOnly'),
+                        (string)($value['comment'] ?? ''),
+                        (string)($value['author'] ?? ''),
+                        (int)($value['sticky'] ?? 0) > 0,
+                        (bool)($value['notify'] ?? true)
+                    );
+
                 default:
                     return false;
             }
@@ -168,6 +180,62 @@ class ExternalCommandEventlogger {
     }
 
     /**
+     * Logs the acknowledgement of a host problem (ExternalCommands::setHostAck()).
+     * With $ackType "hostAndServices" openITCOCKPIT also acknowledges all services of the host that are not Ok.
+     * These service acknowledgements are not logged one by one, see data.include_services.
+     *
+     * Naemon silently ignores the acknowledgement if the host is Up, there is no feedback to openITCOCKPIT.
+     * Therefore the current host state is stored as data.host_state (null if unknown).
+     *
+     * @param string $hostUuid
+     * @param string $ackType hostOnly or hostAndServices
+     * @param string $comment
+     * @param string $authorInput Free text "author" from the request
+     * @param bool $sticky
+     * @param bool $notify
+     * @return bool
+     */
+    public function logHostAckCreate(string $hostUuid, string $ackType, string $comment, string $authorInput, bool $sticky, bool $notify): bool {
+        try {
+            return $this->saveHostEvent(EventlogTypes::HOST_ACK_CREATE, $hostUuid, [
+                'command'          => 'ACKNOWLEDGE_HOST_PROBLEM',
+                'author_input'     => $authorInput,
+                'comment'          => $comment,
+                'sticky'           => $sticky,
+                'notify'           => $notify,
+                'include_services' => $ackType === 'hostAndServices',
+                'host_state'       => $this->getCurrentHostState($hostUuid),
+            ]);
+        } catch (\Throwable $e) {
+            Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for host %s: %s', EventlogTypes::HOST_ACK_CREATE, $hostUuid, $e->getMessage()));
+            return false;
+        }
+    }
+
+    /**
+     * Logs the deletion of a host acknowledgement (AcknowledgementsController::delete).
+     *
+     * @param string $hostUuid
+     * @param array $acknowledgement Latest Statusengine acknowledgement of the host (toArray()), empty if not found
+     * @return bool
+     */
+    public function logHostAckDelete(string $hostUuid, array $acknowledgement): bool {
+        try {
+            return $this->saveHostEvent(EventlogTypes::HOST_ACK_DELETE, $hostUuid, [
+                'command'    => 'REMOVE_HOST_ACKNOWLEDGEMENT',
+                // Author of the deleted acknowledgement (free text), not the user who deleted it
+                'ack_author' => (string)($acknowledgement['author_name'] ?? ''),
+                'comment'    => (string)($acknowledgement['comment_data'] ?? ''),
+                'entry_time' => (int)($acknowledgement['entry_time'] ?? 0),
+                'sticky'     => (int)($acknowledgement['is_sticky'] ?? 0) > 0,
+            ]);
+        } catch (\Throwable $e) {
+            Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for host %s: %s', EventlogTypes::HOST_ACK_DELETE, $hostUuid, $e->getMessage()));
+            return false;
+        }
+    }
+
+    /**
      * Logs the deletion of a host downtime (DowntimesController::delete).
      * If $includeServices is true, the service downtimes of the host that belong to this downtime got deleted as well.
      *
@@ -223,6 +291,25 @@ class ExternalCommandEventlogger {
             Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for service %s: %s', EventlogTypes::SERVICE_DOWNTIME_DELETE, $serviceUuid, $e->getMessage()));
             return false;
         }
+    }
+
+    /**
+     * @param string $hostUuid
+     * @return int|null 0 = Up, 1 = Down, 2 = Unreachable, null if the host has no status (yet)
+     */
+    private function getCurrentHostState(string $hostUuid): ?int {
+        try {
+            $DbBackend = new DbBackend();
+            $HoststatusFields = new HoststatusFields($DbBackend);
+            $HoststatusFields->currentState();
+            $hoststatus = $DbBackend->getHoststatusTable()->byUuid($hostUuid, $HoststatusFields);
+            if (isset($hoststatus['Hoststatus']['current_state'])) {
+                return (int)$hoststatus['Hoststatus']['current_state'];
+            }
+        } catch (\Throwable $e) {
+            Log::error(sprintf('ExternalCommandEventlogger: Could not read status of host %s: %s', $hostUuid, $e->getMessage()));
+        }
+        return null;
     }
 
     /**

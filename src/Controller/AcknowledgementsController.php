@@ -33,6 +33,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\itnovum\openITCOCKPIT\Eventlog\ExternalCommandEventlogger;
 use App\Lib\Exceptions\MissingDbBackendException;
 use App\Model\Entity\Host;
 use App\Model\Entity\Service;
@@ -248,10 +249,25 @@ class AcknowledgementsController extends AppController {
             return;
         }
 
+        // ITC-3897: Remember the acknowledgement for the event log before it gets deleted
+        $acknowledgement = [];
+        try {
+            $AcknowledgementHostsTable = $this->DbBackend->getAcknowledgementHostsTable();
+            $AcknowledgementHost = $AcknowledgementHostsTable->byHostUuid($host->uuid);
+            if (!empty($AcknowledgementHost)) {
+                $acknowledgement = $AcknowledgementHost->toArray();
+            }
+        } catch (\Throwable $e) {
+            // Logging must never prevent the deletion
+        }
+
         $GearmanClient->sendBackground('deleteHostAcknowledgement', [
             'hostUuid'     => $host->uuid,
             'satellite_id' => $host->satellite_id
         ]);
+
+        $Eventlogger = new ExternalCommandEventlogger($this->getUser(), 'acknowledgements/delete');
+        $Eventlogger->logHostAckDelete($host->uuid, $acknowledgement);
 
         $this->set('success', true);
         $this->set('message', __('Successfully'));

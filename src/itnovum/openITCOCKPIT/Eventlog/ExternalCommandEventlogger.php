@@ -159,6 +159,36 @@ class ExternalCommandEventlogger {
                         (string)$value['serviceUuid']
                     );
 
+                case 'enableOrDisableHostFlapdetection':
+                    return $this->logHostFlapDetection(
+                        (int)($value['condition'] ?? 1) === 1,
+                        (string)$value['hostUuid']
+                    );
+
+                case 'enableOrDisableServiceFlapdetection':
+                    return $this->logServiceFlapDetection(
+                        (int)($value['condition'] ?? 1) === 1,
+                        (string)$value['hostUuid'],
+                        (string)$value['serviceUuid']
+                    );
+
+                case 'sendCustomHostNotification':
+                    return $this->logHostCustomNotification(
+                        (string)$value['hostUuid'],
+                        (int)($value['options'] ?? 0),
+                        (string)($value['comment'] ?? ''),
+                        (string)($value['author'] ?? '')
+                    );
+
+                case 'sendCustomServiceNotification':
+                    return $this->logServiceCustomNotification(
+                        (string)$value['hostUuid'],
+                        (string)$value['serviceUuid'],
+                        (int)($value['options'] ?? 0),
+                        (string)($value['comment'] ?? ''),
+                        (string)($value['author'] ?? '')
+                    );
+
                 default:
                     return false;
             }
@@ -335,6 +365,108 @@ class ExternalCommandEventlogger {
     }
 
     /**
+     * Logs enabling or disabling the flap detection of a host (ExternalCommands::enableOrDisableHostFlapdetection()).
+     *
+     * data.flap_detection_enabled_before is the host's flap detection state when the command was sent (null if unknown).
+     * If it already matches, the command does not change anything.
+     *
+     * @param bool $enable
+     * @param string $hostUuid
+     * @return bool
+     */
+    public function logHostFlapDetection(bool $enable, string $hostUuid): bool {
+        $eventType = $enable ? EventlogTypes::HOST_FLAPDETECTION_ENABLE : EventlogTypes::HOST_FLAPDETECTION_DISABLE;
+        try {
+            return $this->saveHostEvent($eventType, $hostUuid, [
+                'command'                       => $enable ? 'ENABLE_HOST_FLAP_DETECTION' : 'DISABLE_HOST_FLAP_DETECTION',
+                'flap_detection_enabled_before' => $this->getHostFlapDetectionEnabled($hostUuid),
+            ]);
+        } catch (\Throwable $e) {
+            Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for host %s: %s', $eventType, $hostUuid, $e->getMessage()));
+            return false;
+        }
+    }
+
+    /**
+     * Logs enabling or disabling the flap detection of a service (ExternalCommands::enableOrDisableServiceFlapdetection()).
+     *
+     * data.flap_detection_enabled_before is the service's flap detection state when the command was sent (null if unknown).
+     * If it already matches, the command does not change anything.
+     *
+     * @param bool $enable
+     * @param string $hostUuid
+     * @param string $serviceUuid
+     * @return bool
+     */
+    public function logServiceFlapDetection(bool $enable, string $hostUuid, string $serviceUuid): bool {
+        $eventType = $enable ? EventlogTypes::SERVICE_FLAPDETECTION_ENABLE : EventlogTypes::SERVICE_FLAPDETECTION_DISABLE;
+        try {
+            return $this->saveServiceEvent($eventType, $hostUuid, $serviceUuid, [
+                'command'                       => $enable ? 'ENABLE_SVC_FLAP_DETECTION' : 'DISABLE_SVC_FLAP_DETECTION',
+                'flap_detection_enabled_before' => $this->getServiceFlapDetectionEnabled($serviceUuid),
+            ]);
+        } catch (\Throwable $e) {
+            Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for service %s: %s', $eventType, $serviceUuid, $e->getMessage()));
+            return false;
+        }
+    }
+
+    /**
+     * Logs a custom host notification (ExternalCommands::sendCustomHostNotification()).
+     * The options are evaluated as the "Send custom notification" modal sets them: 1 = forced, 2 = broadcast.
+     * TODO ITC-3897: Naemon documents the bitmask the other way round (1 = broadcast, 2 = forced),
+     * this is still to be clarified.
+     *
+     * @param string $hostUuid
+     * @param int $options
+     * @param string $comment
+     * @param string $authorInput Free text "author" from the request
+     * @return bool
+     */
+    public function logHostCustomNotification(string $hostUuid, int $options, string $comment, string $authorInput): bool {
+        try {
+            return $this->saveHostEvent(EventlogTypes::HOST_CUSTOM_NOTIFICATION, $hostUuid, [
+                'command'      => 'SEND_CUSTOM_HOST_NOTIFICATION',
+                'author_input' => $authorInput,
+                'comment'      => $comment,
+                'options'      => $options,
+                'forced'       => ($options & 1) === 1,
+                'broadcast'    => ($options & 2) === 2,
+            ]);
+        } catch (\Throwable $e) {
+            Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for host %s: %s', EventlogTypes::HOST_CUSTOM_NOTIFICATION, $hostUuid, $e->getMessage()));
+            return false;
+        }
+    }
+
+    /**
+     * Logs a custom service notification (ExternalCommands::sendCustomServiceNotification()).
+     * The options are evaluated like in logHostCustomNotification(): 1 = forced, 2 = broadcast (see TODO there).
+     *
+     * @param string $hostUuid
+     * @param string $serviceUuid
+     * @param int $options
+     * @param string $comment
+     * @param string $authorInput Free text "author" from the request
+     * @return bool
+     */
+    public function logServiceCustomNotification(string $hostUuid, string $serviceUuid, int $options, string $comment, string $authorInput): bool {
+        try {
+            return $this->saveServiceEvent(EventlogTypes::SERVICE_CUSTOM_NOTIFICATION, $hostUuid, $serviceUuid, [
+                'command'      => 'SEND_CUSTOM_SVC_NOTIFICATION',
+                'author_input' => $authorInput,
+                'comment'      => $comment,
+                'options'      => $options,
+                'forced'       => ($options & 1) === 1,
+                'broadcast'    => ($options & 2) === 2,
+            ]);
+        } catch (\Throwable $e) {
+            Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for service %s: %s', EventlogTypes::SERVICE_CUSTOM_NOTIFICATION, $serviceUuid, $e->getMessage()));
+            return false;
+        }
+    }
+
+    /**
      * Logs the deletion of a host acknowledgement (AcknowledgementsController::delete).
      *
      * @param string $hostUuid
@@ -475,6 +607,44 @@ class ExternalCommandEventlogger {
             }
         } catch (\Throwable $e) {
             Log::error(sprintf('ExternalCommandEventlogger: Could not read status of host %s: %s', $hostUuid, $e->getMessage()));
+        }
+        return null;
+    }
+
+    /**
+     * @param string $hostUuid
+     * @return bool|null Current flap detection state of the host, null if the host has no status (yet)
+     */
+    private function getHostFlapDetectionEnabled(string $hostUuid): ?bool {
+        try {
+            $DbBackend = new DbBackend();
+            $HoststatusFields = new HoststatusFields($DbBackend);
+            $HoststatusFields->flapDetectionEnabled();
+            $hoststatus = $DbBackend->getHoststatusTable()->byUuid($hostUuid, $HoststatusFields);
+            if (isset($hoststatus['Hoststatus']['flap_detection_enabled'])) {
+                return (bool)$hoststatus['Hoststatus']['flap_detection_enabled'];
+            }
+        } catch (\Throwable $e) {
+            Log::error(sprintf('ExternalCommandEventlogger: Could not read status of host %s: %s', $hostUuid, $e->getMessage()));
+        }
+        return null;
+    }
+
+    /**
+     * @param string $serviceUuid
+     * @return bool|null Current flap detection state of the service, null if the service has no status (yet)
+     */
+    private function getServiceFlapDetectionEnabled(string $serviceUuid): ?bool {
+        try {
+            $DbBackend = new DbBackend();
+            $ServicestatusFields = new ServicestatusFields($DbBackend);
+            $ServicestatusFields->flapDetectionEnabled();
+            $servicestatus = $DbBackend->getServicestatusTable()->byUuid($serviceUuid, $ServicestatusFields);
+            if (isset($servicestatus['Servicestatus']['flap_detection_enabled'])) {
+                return (bool)$servicestatus['Servicestatus']['flap_detection_enabled'];
+            }
+        } catch (\Throwable $e) {
+            Log::error(sprintf('ExternalCommandEventlogger: Could not read status of service %s: %s', $serviceUuid, $e->getMessage()));
         }
         return null;
     }

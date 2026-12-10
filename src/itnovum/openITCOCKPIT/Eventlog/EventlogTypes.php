@@ -56,6 +56,14 @@ class EventlogTypes {
     public const HOST_NOTIFICATIONS_DISABLE = 'host_notifications_disable';
     public const SERVICE_NOTIFICATIONS_ENABLE = 'service_notifications_enable';
     public const SERVICE_NOTIFICATIONS_DISABLE = 'service_notifications_disable';
+    public const HOST_CUSTOM_NOTIFICATION = 'host_custom_notification';
+    public const SERVICE_CUSTOM_NOTIFICATION = 'service_custom_notification';
+
+    // Category: check
+    public const HOST_FLAPDETECTION_ENABLE = 'host_flapdetection_enable';
+    public const HOST_FLAPDETECTION_DISABLE = 'host_flapdetection_disable';
+    public const SERVICE_FLAPDETECTION_ENABLE = 'service_flapdetection_enable';
+    public const SERVICE_FLAPDETECTION_DISABLE = 'service_flapdetection_disable';
 
     public const CATEGORY_USER = 'user';
     public const CATEGORY_DOWNTIME = 'downtime';
@@ -172,6 +180,48 @@ class EventlogTypes {
                 'category'    => self::CATEGORY_NOTIFICATION,
                 'icon'        => ['fas', 'envelope'],
                 'iconPdf'     => 'fa fa-envelope',
+                'className'   => 'text-danger'
+            ],
+            self::HOST_CUSTOM_NOTIFICATION   => [
+                'translation' => __('Custom host notification sent'),
+                'category'    => self::CATEGORY_NOTIFICATION,
+                'icon'        => ['fas', 'paper-plane'],
+                'iconPdf'     => 'fa fa-paper-plane',
+                'className'   => 'text-primary'
+            ],
+            self::SERVICE_CUSTOM_NOTIFICATION => [
+                'translation' => __('Custom service notification sent'),
+                'category'    => self::CATEGORY_NOTIFICATION,
+                'icon'        => ['fas', 'paper-plane'],
+                'iconPdf'     => 'fa fa-paper-plane',
+                'className'   => 'text-primary'
+            ],
+            self::HOST_FLAPDETECTION_ENABLE  => [
+                'translation' => __('Host flap detection enabled'),
+                'category'    => self::CATEGORY_CHECK,
+                'icon'        => ['fas', 'adjust'],
+                'iconPdf'     => 'fa fa-adjust',
+                'className'   => 'text-primary'
+            ],
+            self::HOST_FLAPDETECTION_DISABLE => [
+                'translation' => __('Host flap detection disabled'),
+                'category'    => self::CATEGORY_CHECK,
+                'icon'        => ['fas', 'adjust'],
+                'iconPdf'     => 'fa fa-adjust',
+                'className'   => 'text-danger'
+            ],
+            self::SERVICE_FLAPDETECTION_ENABLE  => [
+                'translation' => __('Service flap detection enabled'),
+                'category'    => self::CATEGORY_CHECK,
+                'icon'        => ['fas', 'adjust'],
+                'iconPdf'     => 'fa fa-adjust',
+                'className'   => 'text-primary'
+            ],
+            self::SERVICE_FLAPDETECTION_DISABLE => [
+                'translation' => __('Service flap detection disabled'),
+                'category'    => self::CATEGORY_CHECK,
+                'icon'        => ['fas', 'adjust'],
+                'iconPdf'     => 'fa fa-adjust',
                 'className'   => 'text-danger'
             ],
         ];

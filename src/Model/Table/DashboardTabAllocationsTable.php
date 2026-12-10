@@ -36,7 +36,7 @@ namespace App\Model\Table;
 
 use App\Lib\Traits\PaginationAndScrollIndexTrait;
 use App\Model\Behavior\ContainerOwnedBehavior;
-use Cake\Database\Query;
+use Cake\Database\Query\SelectQuery;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\Utility\Hash;
@@ -218,7 +218,7 @@ class DashboardTabAllocationsTable extends Table {
     public function getDashboardTabAllocationsIndex(DashboardTabAllocationsFilter $DashboardTabAllocationsFilter, ?PaginateOMat $PaginateOMat, array $MY_RIGHTS = []) {
         $query = $this->find()
             ->contain([
-                'Author'        => function (Query $query) {
+                'Author'        => function (SelectQuery $query) {
                     return $query->select([
                         'author' => $query->func()->concat([
                             'Author.firstname' => 'literal',
@@ -227,7 +227,7 @@ class DashboardTabAllocationsTable extends Table {
                         ])
                     ]);
                 },
-                'Users'         => function (Query $query) {
+                'Users'         => function (SelectQuery $query) {
                     return $query->select([
                         'full_name' => $query->func()->concat([
                             'Users.firstname' => 'literal',
@@ -236,12 +236,12 @@ class DashboardTabAllocationsTable extends Table {
                         ])
                     ]);
                 },
-                'Usergroups'    => function (Query $query) {
+                'Usergroups'    => function (SelectQuery $query) {
                     return $query->select([
                         'Usergroups.name'
                     ]);
                 },
-                'DashboardTabs' => function (Query $query) {
+                'DashboardTabs' => function (SelectQuery $query) {
                     return $query->select([
                         'DashboardTabs.name'
                     ]);
@@ -273,7 +273,7 @@ class DashboardTabAllocationsTable extends Table {
     public function getDashboardTabAllocationForEdit($id) {
         $query = $this->unhydratedFind()
             ->contain([
-                'Author' => function (Query $q) {
+                'Author' => function (SelectQuery $q) {
                     // User who created the allocation
                     // Do not leak any sensitive data like password (even if it is hashed)!
                     $q

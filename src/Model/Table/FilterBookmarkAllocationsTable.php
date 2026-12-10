@@ -36,7 +36,7 @@ namespace App\Model\Table;
 
 use App\Lib\Traits\PaginationAndScrollIndexTrait;
 use App\Model\Behavior\ContainerOwnedBehavior;
-use Cake\Database\Query;
+use Cake\Database\Query\SelectQuery;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\Utility\Hash;
@@ -208,7 +208,7 @@ class FilterBookmarkAllocationsTable extends Table {
     public function getBookmarkAllocationsIndex(BookmarkAllocationsFilter $BookmarkAllocationsFilter, ?PaginateOMat $PaginateOMat, $User, array $MY_RIGHTS = []) {
         $query = $this->find()
             ->contain([
-                'Author'          => function (Query $query) {
+                'Author'          => function (SelectQuery $query) {
                     return $query->select([
                         'author' => $query->func()->concat([
                             'Author.firstname' => 'literal',
@@ -217,7 +217,7 @@ class FilterBookmarkAllocationsTable extends Table {
                         ])
                     ]);
                 },
-                'Users'           => function (Query $query) {
+                'Users'           => function (SelectQuery $query) {
                     return $query->select([
                         'full_name' => $query->func()->concat([
                             'Users.firstname' => 'literal',
@@ -226,12 +226,12 @@ class FilterBookmarkAllocationsTable extends Table {
                         ])
                     ]);
                 },
-                'Usergroups'      => function (Query $query) {
+                'Usergroups'      => function (SelectQuery $query) {
                     return $query->select([
                         'Usergroups.name'
                     ]);
                 },
-                'FilterBookmarks' => function (Query $query) {
+                'FilterBookmarks' => function (SelectQuery $query) {
                     return $query->select([
                         'FilterBookmarks.name',
                         'FilterBookmarks.controller'
@@ -312,7 +312,7 @@ class FilterBookmarkAllocationsTable extends Table {
         )->groupBy([
             'FilterBookmarkAllocations.id'
         ]);
-        $query->matching('FilterBookmarks', function (Query $q) use ($plugin, $controller, $action) {
+        $query->matching('FilterBookmarks', function (SelectQuery $q) use ($plugin, $controller, $action) {
             return $q->where([
                 'FilterBookmarks.plugin'     => $plugin,
                 'FilterBookmarks.controller' => $controller,
@@ -342,7 +342,7 @@ class FilterBookmarkAllocationsTable extends Table {
                 'Users',
                 'Usergroups'
             ])
-            ->matching('FilterBookmarks', function (Query $q) use ($plugin, $controller, $action) {
+            ->matching('FilterBookmarks', function (SelectQuery $q) use ($plugin, $controller, $action) {
                 return $q->where([
                     'FilterBookmarks.plugin'     => $plugin,
                     'FilterBookmarks.controller' => $controller,

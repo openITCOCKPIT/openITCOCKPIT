@@ -131,6 +131,34 @@ class ExternalCommandEventlogger {
                         (bool)($value['notify'] ?? true)
                     );
 
+                case 'submitEnableHostNotifications':
+                    return $this->logHostNotifications(
+                        true,
+                        (string)$value['hostUuid'],
+                        (string)($value['type'] ?? 'hostOnly')
+                    );
+
+                case 'submitDisableHostNotifications':
+                    return $this->logHostNotifications(
+                        false,
+                        (string)$value['hostUuid'],
+                        (string)($value['type'] ?? 'hostOnly')
+                    );
+
+                case 'submitEnableServiceNotifications':
+                    return $this->logServiceNotifications(
+                        true,
+                        (string)$value['hostUuid'],
+                        (string)$value['serviceUuid']
+                    );
+
+                case 'submitDisableServiceNotifications':
+                    return $this->logServiceNotifications(
+                        false,
+                        (string)$value['hostUuid'],
+                        (string)$value['serviceUuid']
+                    );
+
                 default:
                     return false;
             }
@@ -249,6 +277,59 @@ class ExternalCommandEventlogger {
             ]);
         } catch (\Throwable $e) {
             Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for service %s: %s', EventlogTypes::SERVICE_ACK_CREATE, $serviceUuid, $e->getMessage()));
+            return false;
+        }
+    }
+
+    /**
+     * Logs enabling or disabling the notifications of a host
+     * (ExternalCommands::enableHostNotifications() / disableHostNotifications()).
+     * With $type "hostAndServices" also the notifications of all services of the host get enabled/disabled
+     * (ENABLE/DISABLE_HOST_SVC_NOTIFICATIONS, resolved by Naemon). This is stored as data.include_services.
+     *
+     * data.notifications_enabled_before is the host's notification state when the command was sent (null if unknown).
+     * If it already matches, the command does not change anything for the host.
+     *
+     * @param bool $enable
+     * @param string $hostUuid
+     * @param string $type hostOnly or hostAndServices
+     * @return bool
+     */
+    public function logHostNotifications(bool $enable, string $hostUuid, string $type): bool {
+        $eventType = $enable ? EventlogTypes::HOST_NOTIFICATIONS_ENABLE : EventlogTypes::HOST_NOTIFICATIONS_DISABLE;
+        try {
+            return $this->saveHostEvent($eventType, $hostUuid, [
+                'command'                      => $enable ? 'ENABLE_HOST_NOTIFICATIONS' : 'DISABLE_HOST_NOTIFICATIONS',
+                'include_services'             => $type === 'hostAndServices',
+                'notifications_enabled_before' => $this->getHostNotificationsEnabled($hostUuid),
+            ]);
+        } catch (\Throwable $e) {
+            Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for host %s: %s', $eventType, $hostUuid, $e->getMessage()));
+            return false;
+        }
+    }
+
+    /**
+     * Logs enabling or disabling the notifications of a service
+     * (ExternalCommands::enableServiceNotifications() / disableServiceNotifications()).
+     *
+     * data.notifications_enabled_before is the service's notification state when the command was sent (null if unknown).
+     * If it already matches, the command does not change anything.
+     *
+     * @param bool $enable
+     * @param string $hostUuid
+     * @param string $serviceUuid
+     * @return bool
+     */
+    public function logServiceNotifications(bool $enable, string $hostUuid, string $serviceUuid): bool {
+        $eventType = $enable ? EventlogTypes::SERVICE_NOTIFICATIONS_ENABLE : EventlogTypes::SERVICE_NOTIFICATIONS_DISABLE;
+        try {
+            return $this->saveServiceEvent($eventType, $hostUuid, $serviceUuid, [
+                'command'                      => $enable ? 'ENABLE_SVC_NOTIFICATIONS' : 'DISABLE_SVC_NOTIFICATIONS',
+                'notifications_enabled_before' => $this->getServiceNotificationsEnabled($serviceUuid),
+            ]);
+        } catch (\Throwable $e) {
+            Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for service %s: %s', $eventType, $serviceUuid, $e->getMessage()));
             return false;
         }
     }
@@ -375,6 +456,44 @@ class ExternalCommandEventlogger {
             }
         } catch (\Throwable $e) {
             Log::error(sprintf('ExternalCommandEventlogger: Could not read status of host %s: %s', $hostUuid, $e->getMessage()));
+        }
+        return null;
+    }
+
+    /**
+     * @param string $hostUuid
+     * @return bool|null Current notification state of the host, null if the host has no status (yet)
+     */
+    private function getHostNotificationsEnabled(string $hostUuid): ?bool {
+        try {
+            $DbBackend = new DbBackend();
+            $HoststatusFields = new HoststatusFields($DbBackend);
+            $HoststatusFields->notificationsEnabled();
+            $hoststatus = $DbBackend->getHoststatusTable()->byUuid($hostUuid, $HoststatusFields);
+            if (isset($hoststatus['Hoststatus']['notifications_enabled'])) {
+                return (bool)$hoststatus['Hoststatus']['notifications_enabled'];
+            }
+        } catch (\Throwable $e) {
+            Log::error(sprintf('ExternalCommandEventlogger: Could not read status of host %s: %s', $hostUuid, $e->getMessage()));
+        }
+        return null;
+    }
+
+    /**
+     * @param string $serviceUuid
+     * @return bool|null Current notification state of the service, null if the service has no status (yet)
+     */
+    private function getServiceNotificationsEnabled(string $serviceUuid): ?bool {
+        try {
+            $DbBackend = new DbBackend();
+            $ServicestatusFields = new ServicestatusFields($DbBackend);
+            $ServicestatusFields->notificationsEnabled();
+            $servicestatus = $DbBackend->getServicestatusTable()->byUuid($serviceUuid, $ServicestatusFields);
+            if (isset($servicestatus['Servicestatus']['notifications_enabled'])) {
+                return (bool)$servicestatus['Servicestatus']['notifications_enabled'];
+            }
+        } catch (\Throwable $e) {
+            Log::error(sprintf('ExternalCommandEventlogger: Could not read status of service %s: %s', $serviceUuid, $e->getMessage()));
         }
         return null;
     }

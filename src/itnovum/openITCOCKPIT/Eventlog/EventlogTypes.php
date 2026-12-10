@@ -51,6 +51,12 @@ class EventlogTypes {
     public const SERVICE_ACK_CREATE = 'service_ack_create';
     public const SERVICE_ACK_DELETE = 'service_ack_delete';
 
+    // Category: notification
+    public const HOST_NOTIFICATIONS_ENABLE = 'host_notifications_enable';
+    public const HOST_NOTIFICATIONS_DISABLE = 'host_notifications_disable';
+    public const SERVICE_NOTIFICATIONS_ENABLE = 'service_notifications_enable';
+    public const SERVICE_NOTIFICATIONS_DISABLE = 'service_notifications_disable';
+
     public const CATEGORY_USER = 'user';
     public const CATEGORY_DOWNTIME = 'downtime';
     public const CATEGORY_ACKNOWLEDGEMENT = 'acknowledgement';
@@ -138,6 +144,34 @@ class EventlogTypes {
                 'category'    => self::CATEGORY_ACKNOWLEDGEMENT,
                 'icon'        => ['fas', 'user'],
                 'iconPdf'     => 'fa fa-user',
+                'className'   => 'text-danger'
+            ],
+            self::HOST_NOTIFICATIONS_ENABLE  => [
+                'translation' => __('Host notifications enabled'),
+                'category'    => self::CATEGORY_NOTIFICATION,
+                'icon'        => ['fas', 'envelope'],
+                'iconPdf'     => 'fa fa-envelope',
+                'className'   => 'text-primary'
+            ],
+            self::HOST_NOTIFICATIONS_DISABLE => [
+                'translation' => __('Host notifications disabled'),
+                'category'    => self::CATEGORY_NOTIFICATION,
+                'icon'        => ['fas', 'envelope'],
+                'iconPdf'     => 'fa fa-envelope',
+                'className'   => 'text-danger'
+            ],
+            self::SERVICE_NOTIFICATIONS_ENABLE  => [
+                'translation' => __('Service notifications enabled'),
+                'category'    => self::CATEGORY_NOTIFICATION,
+                'icon'        => ['fas', 'envelope'],
+                'iconPdf'     => 'fa fa-envelope',
+                'className'   => 'text-primary'
+            ],
+            self::SERVICE_NOTIFICATIONS_DISABLE => [
+                'translation' => __('Service notifications disabled'),
+                'category'    => self::CATEGORY_NOTIFICATION,
+                'icon'        => ['fas', 'envelope'],
+                'iconPdf'     => 'fa fa-envelope',
                 'className'   => 'text-danger'
             ],
         ];

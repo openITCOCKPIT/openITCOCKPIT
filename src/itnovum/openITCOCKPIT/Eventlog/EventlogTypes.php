@@ -64,6 +64,10 @@ class EventlogTypes {
     public const HOST_FLAPDETECTION_DISABLE = 'host_flapdetection_disable';
     public const SERVICE_FLAPDETECTION_ENABLE = 'service_flapdetection_enable';
     public const SERVICE_FLAPDETECTION_DISABLE = 'service_flapdetection_disable';
+    public const HOST_RESCHEDULE = 'host_reschedule';
+    public const SERVICE_RESCHEDULE = 'service_reschedule';
+    public const HOST_PASSIVE_RESULT = 'host_passive_result';
+    public const SERVICE_PASSIVE_RESULT = 'service_passive_result';
 
     public const CATEGORY_USER = 'user';
     public const CATEGORY_DOWNTIME = 'downtime';
@@ -209,6 +213,34 @@ class EventlogTypes {
                 'icon'        => ['fas', 'adjust'],
                 'iconPdf'     => 'fa fa-adjust',
                 'className'   => 'text-danger'
+            ],
+            self::HOST_RESCHEDULE            => [
+                'translation' => __('Host check rescheduled'),
+                'category'    => self::CATEGORY_CHECK,
+                'icon'        => ['fas', 'refresh'],
+                'iconPdf'     => 'fa fa-refresh',
+                'className'   => 'text-primary'
+            ],
+            self::SERVICE_RESCHEDULE         => [
+                'translation' => __('Service check rescheduled'),
+                'category'    => self::CATEGORY_CHECK,
+                'icon'        => ['fas', 'refresh'],
+                'iconPdf'     => 'fa fa-refresh',
+                'className'   => 'text-primary'
+            ],
+            self::HOST_PASSIVE_RESULT        => [
+                'translation' => __('Passive host check result submitted'),
+                'category'    => self::CATEGORY_CHECK,
+                'icon'        => ['fas', 'download'],
+                'iconPdf'     => 'fa fa-download',
+                'className'   => 'text-primary'
+            ],
+            self::SERVICE_PASSIVE_RESULT     => [
+                'translation' => __('Passive service check result submitted'),
+                'category'    => self::CATEGORY_CHECK,
+                'icon'        => ['fas', 'download'],
+                'iconPdf'     => 'fa fa-download',
+                'className'   => 'text-primary'
             ],
             self::SERVICE_FLAPDETECTION_ENABLE  => [
                 'translation' => __('Service flap detection enabled'),

@@ -189,6 +189,37 @@ class ExternalCommandEventlogger {
                         (string)($value['author'] ?? '')
                     );
 
+                case 'rescheduleHost':
+                    return $this->logHostReschedule(
+                        (string)$value['hostUuid'],
+                        (string)($value['type'] ?? 'hostOnly')
+                    );
+
+                case 'rescheduleService':
+                    return $this->logServiceReschedule(
+                        (string)$value['hostUuid'],
+                        (string)$value['serviceUuid']
+                    );
+
+                case 'commitPassiveResult':
+                    return $this->logHostPassiveResult(
+                        (string)$value['hostUuid'],
+                        (int)($value['status_code'] ?? 2),
+                        (string)($value['plugin_output'] ?? ''),
+                        (bool)($value['forceHardstate'] ?? false),
+                        (int)($value['maxCheckAttempts'] ?? 1)
+                    );
+
+                case 'commitPassiveServiceResult':
+                    return $this->logServicePassiveResult(
+                        (string)$value['hostUuid'],
+                        (string)$value['serviceUuid'],
+                        (int)($value['status_code'] ?? 2),
+                        (string)($value['plugin_output'] ?? ''),
+                        (bool)($value['forceHardstate'] ?? false),
+                        (int)($value['maxCheckAttempts'] ?? 1)
+                    );
+
                 default:
                     return false;
             }
@@ -462,6 +493,116 @@ class ExternalCommandEventlogger {
             ]);
         } catch (\Throwable $e) {
             Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for service %s: %s', EventlogTypes::SERVICE_CUSTOM_NOTIFICATION, $serviceUuid, $e->getMessage()));
+            return false;
+        }
+    }
+
+    /**
+     * Logs a forced reschedule of a host check (ExternalCommands::rescheduleHost()).
+     * With $type "hostAndServices" openITCOCKPIT also sends SCHEDULE_FORCED_SVC_CHECK for every active service of the host.
+     * These service reschedules are not logged one by one, see data.include_services.
+     *
+     * @param string $hostUuid
+     * @param string $type hostOnly or hostAndServices
+     * @return bool
+     */
+    public function logHostReschedule(string $hostUuid, string $type): bool {
+        try {
+            return $this->saveHostEvent(EventlogTypes::HOST_RESCHEDULE, $hostUuid, [
+                'command'          => 'SCHEDULE_FORCED_HOST_CHECK',
+                'include_services' => $type === 'hostAndServices',
+            ]);
+        } catch (\Throwable $e) {
+            Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for host %s: %s', EventlogTypes::HOST_RESCHEDULE, $hostUuid, $e->getMessage()));
+            return false;
+        }
+    }
+
+    /**
+     * Logs a forced reschedule of a service check (ExternalCommands::rescheduleService()).
+     *
+     * ExternalCommands::rescheduleService() only sends the command if active checks are enabled for the service (ITC-2525),
+     * but returns true anyway. Therefore data.active_checks_enabled is stored (null if unknown).
+     *
+     * @param string $hostUuid
+     * @param string $serviceUuid
+     * @return bool
+     */
+    public function logServiceReschedule(string $hostUuid, string $serviceUuid): bool {
+        try {
+            $activeChecksEnabled = null;
+            try {
+                /** @var ServicesTable $ServicesTable */
+                $ServicesTable = TableRegistry::getTableLocator()->get('Services');
+                $service = $ServicesTable->getServiceForRescheduling($serviceUuid);
+                if (!empty($service)) {
+                    $activeChecksEnabled = (bool)$service->getValueOf('active_checks_enabled');
+                }
+            } catch (\Throwable $e) {
+                Log::error(sprintf('ExternalCommandEventlogger: Could not read active checks of service %s: %s', $serviceUuid, $e->getMessage()));
+            }
+
+            return $this->saveServiceEvent(EventlogTypes::SERVICE_RESCHEDULE, $hostUuid, $serviceUuid, [
+                'command'               => 'SCHEDULE_FORCED_SVC_CHECK',
+                'active_checks_enabled' => $activeChecksEnabled,
+            ]);
+        } catch (\Throwable $e) {
+            Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for service %s: %s', EventlogTypes::SERVICE_RESCHEDULE, $serviceUuid, $e->getMessage()));
+            return false;
+        }
+    }
+
+    /**
+     * Logs a passive host check result (ExternalCommands::passiveTransferHostCheckresult()).
+     * With $forceHardstate the result is sent $repetitions times (max check attempts), so the host gets into a hard state.
+     *
+     * @param string $hostUuid
+     * @param int $state 0 = Up, 1 = Down, 2 = Unreachable
+     * @param string $output Plugin output
+     * @param bool $forceHardstate
+     * @param int $repetitions
+     * @return bool
+     */
+    public function logHostPassiveResult(string $hostUuid, int $state, string $output, bool $forceHardstate, int $repetitions): bool {
+        try {
+            return $this->saveHostEvent(EventlogTypes::HOST_PASSIVE_RESULT, $hostUuid, [
+                'command'         => 'PROCESS_HOST_CHECK_RESULT',
+                'state'           => $state,
+                'output'          => $output,
+                'force_hardstate' => $forceHardstate,
+                // How often the check result was sent
+                'repetitions'     => ($forceHardstate && $repetitions >= 1) ? $repetitions : 1,
+            ]);
+        } catch (\Throwable $e) {
+            Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for host %s: %s', EventlogTypes::HOST_PASSIVE_RESULT, $hostUuid, $e->getMessage()));
+            return false;
+        }
+    }
+
+    /**
+     * Logs a passive service check result (ExternalCommands::passiveTransferServiceCheckresult()).
+     * With $forceHardstate the result is sent $repetitions times (max check attempts), so the service gets into a hard state.
+     *
+     * @param string $hostUuid
+     * @param string $serviceUuid
+     * @param int $state 0 = Ok, 1 = Warning, 2 = Critical, 3 = Unknown
+     * @param string $output Plugin output
+     * @param bool $forceHardstate
+     * @param int $repetitions
+     * @return bool
+     */
+    public function logServicePassiveResult(string $hostUuid, string $serviceUuid, int $state, string $output, bool $forceHardstate, int $repetitions): bool {
+        try {
+            return $this->saveServiceEvent(EventlogTypes::SERVICE_PASSIVE_RESULT, $hostUuid, $serviceUuid, [
+                'command'         => 'PROCESS_SERVICE_CHECK_RESULT',
+                'state'           => $state,
+                'output'          => $output,
+                'force_hardstate' => $forceHardstate,
+                // How often the check result was sent
+                'repetitions'     => ($forceHardstate && $repetitions >= 1) ? $repetitions : 1,
+            ]);
+        } catch (\Throwable $e) {
+            Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for service %s: %s', EventlogTypes::SERVICE_PASSIVE_RESULT, $serviceUuid, $e->getMessage()));
             return false;
         }
     }

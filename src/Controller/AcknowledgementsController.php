@@ -220,12 +220,27 @@ class AcknowledgementsController extends AppController {
                 return;
             }
 
+            // ITC-3897: Remember the acknowledgement for the event log before it gets deleted
+            $acknowledgement = [];
+            try {
+                $AcknowledgementServicesTable = $this->DbBackend->getAcknowledgementServicesTable();
+                $AcknowledgementService = $AcknowledgementServicesTable->byServiceUuid($service->uuid);
+                if (!empty($AcknowledgementService)) {
+                    $acknowledgement = $AcknowledgementService->toArray();
+                }
+            } catch (\Throwable $e) {
+                // Logging must never prevent the deletion
+            }
+
             //Delete service acknowledgement
             $GearmanClient->sendBackground('deleteServiceAcknowledgement', [
                 'hostUuid'     => $service->host->uuid,
                 'serviceUuid'  => $service->uuid,
                 'satellite_id' => $service->host->satellite_id
             ]);
+
+            $Eventlogger = new ExternalCommandEventlogger($this->getUser(), 'acknowledgements/delete');
+            $Eventlogger->logServiceAckDelete($service->host->uuid, $service->uuid, $acknowledgement);
 
             $this->set('success', true);
             $this->set('message', __('Successfully'));

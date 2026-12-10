@@ -72,6 +72,7 @@ class EventlogsController extends AppController {
             $all_events[$index]['time'] = $UserTime->format($changeTimestamp);
             $all_events[$index]['recordExists'] = $EventlogsTable->recordExists($event['model'], $event['object_id']);
             $all_events[$index]['user_exists'] = (bool)$event['user_exists'];
+            $all_events[$index]['allow_edit'] = $this->isEventlogObjectEditable($event);
             $dataJson = json_decode($all_events[$index]['data'], true);
             if (json_last_error() === JSON_ERROR_NONE) {
                 $all_events[$index]['data'] = $dataJson;
@@ -86,6 +87,39 @@ class EventlogsController extends AppController {
         $this->set('typeTranslations', $typeTranslations);
         $this->set('typeIconClasses', $typeIconClasses);
         $this->viewBuilder()->setOption('serialize', ['all_events', 'logTypes', 'typeTranslations', 'typeIconClasses']);
+    }
+
+    /**
+     * ITC-3897
+     * Whether the user may edit the object of the event, used for the link of the object name.
+     * Hosts and services link to their browser, which only needs read rights. The user can see the event,
+     * so they have read rights to at least one of the containers of the event.
+     * Users link to users/edit, which needs write rights. This is checked against the containers of the event,
+     * users/edit checks the current containers of the user again.
+     *
+     * @param array $event
+     * @return bool
+     */
+    private function isEventlogObjectEditable(array $event): bool {
+        if ($this->hasRootPrivileges === true) {
+            return true;
+        }
+
+        $containerIds = array_map(function ($container) {
+            return (int)$container['id'];
+        }, $event['containers'] ?? []);
+
+        if (empty($containerIds)) {
+            return false;
+        }
+
+        // Read rights on all containers and write rights on at least one, like UsersController::edit()
+        foreach ($containerIds as $containerId) {
+            if (!isset($this->MY_RIGHTS_LEVEL[$containerId])) {
+                return false;
+            }
+        }
+        return !empty(array_intersect($containerIds, $this->getWriteContainers()));
     }
 
     /**

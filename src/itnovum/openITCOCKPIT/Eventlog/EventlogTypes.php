@@ -48,6 +48,8 @@ class EventlogTypes {
     // Category: acknowledgement
     public const HOST_ACK_CREATE = 'host_ack_create';
     public const HOST_ACK_DELETE = 'host_ack_delete';
+    public const SERVICE_ACK_CREATE = 'service_ack_create';
+    public const SERVICE_ACK_DELETE = 'service_ack_delete';
 
     public const CATEGORY_USER = 'user';
     public const CATEGORY_DOWNTIME = 'downtime';
@@ -108,7 +110,7 @@ class EventlogTypes {
                 'category'    => self::CATEGORY_DOWNTIME,
                 'icon'        => ['fas', 'power-off'],
                 'iconPdf'     => 'fa fa-power-off',
-                'className'   => 'text-info'
+                'className'   => 'text-primary'
             ],
             self::HOST_ACK_CREATE         => [
                 'translation' => __('Host acknowledged'),
@@ -119,6 +121,20 @@ class EventlogTypes {
             ],
             self::HOST_ACK_DELETE         => [
                 'translation' => __('Host acknowledgement deleted'),
+                'category'    => self::CATEGORY_ACKNOWLEDGEMENT,
+                'icon'        => ['fas', 'user'],
+                'iconPdf'     => 'fa fa-user',
+                'className'   => 'text-danger'
+            ],
+            self::SERVICE_ACK_CREATE      => [
+                'translation' => __('Service acknowledged'),
+                'category'    => self::CATEGORY_ACKNOWLEDGEMENT,
+                'icon'        => ['fas', 'user'],
+                'iconPdf'     => 'fa fa-user',
+                'className'   => 'text-primary'
+            ],
+            self::SERVICE_ACK_DELETE      => [
+                'translation' => __('Service acknowledgement deleted'),
                 'category'    => self::CATEGORY_ACKNOWLEDGEMENT,
                 'icon'        => ['fas', 'user'],
                 'iconPdf'     => 'fa fa-user',

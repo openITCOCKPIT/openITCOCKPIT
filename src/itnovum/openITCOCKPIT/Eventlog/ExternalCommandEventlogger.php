@@ -36,6 +36,7 @@ use Cake\Log\Log;
 use Cake\ORM\TableRegistry;
 use itnovum\openITCOCKPIT\Core\DbBackend;
 use itnovum\openITCOCKPIT\Core\HoststatusFields;
+use itnovum\openITCOCKPIT\Core\ServicestatusFields;
 
 /**
  * ITC-3897
@@ -114,6 +115,16 @@ class ExternalCommandEventlogger {
                     return $this->logHostAckCreate(
                         (string)$value['hostUuid'],
                         (string)($value['hostAckType'] ?? 'hostOnly'),
+                        (string)($value['comment'] ?? ''),
+                        (string)($value['author'] ?? ''),
+                        (int)($value['sticky'] ?? 0) > 0,
+                        (bool)($value['notify'] ?? true)
+                    );
+
+                case 'submitServicestateAck':
+                    return $this->logServiceAckCreate(
+                        (string)$value['hostUuid'],
+                        (string)$value['serviceUuid'],
                         (string)($value['comment'] ?? ''),
                         (string)($value['author'] ?? ''),
                         (int)($value['sticky'] ?? 0) > 0,
@@ -213,6 +224,36 @@ class ExternalCommandEventlogger {
     }
 
     /**
+     * Logs the acknowledgement of a service problem (ExternalCommands::setServiceAck()).
+     *
+     * Naemon silently ignores the acknowledgement if the service is Ok, there is no feedback to openITCOCKPIT.
+     * Therefore the current service state is stored as data.service_state (null if unknown).
+     *
+     * @param string $hostUuid
+     * @param string $serviceUuid
+     * @param string $comment
+     * @param string $authorInput Free text "author" from the request
+     * @param bool $sticky
+     * @param bool $notify
+     * @return bool
+     */
+    public function logServiceAckCreate(string $hostUuid, string $serviceUuid, string $comment, string $authorInput, bool $sticky, bool $notify): bool {
+        try {
+            return $this->saveServiceEvent(EventlogTypes::SERVICE_ACK_CREATE, $hostUuid, $serviceUuid, [
+                'command'       => 'ACKNOWLEDGE_SVC_PROBLEM',
+                'author_input'  => $authorInput,
+                'comment'       => $comment,
+                'sticky'        => $sticky,
+                'notify'        => $notify,
+                'service_state' => $this->getCurrentServiceState($serviceUuid),
+            ]);
+        } catch (\Throwable $e) {
+            Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for service %s: %s', EventlogTypes::SERVICE_ACK_CREATE, $serviceUuid, $e->getMessage()));
+            return false;
+        }
+    }
+
+    /**
      * Logs the deletion of a host acknowledgement (AcknowledgementsController::delete).
      *
      * @param string $hostUuid
@@ -228,9 +269,35 @@ class ExternalCommandEventlogger {
                 'comment'    => (string)($acknowledgement['comment_data'] ?? ''),
                 'entry_time' => (int)($acknowledgement['entry_time'] ?? 0),
                 'sticky'     => (int)($acknowledgement['is_sticky'] ?? 0) > 0,
+                'notify'     => (int)($acknowledgement['notify_contacts'] ?? 0) > 0,
             ]);
         } catch (\Throwable $e) {
             Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for host %s: %s', EventlogTypes::HOST_ACK_DELETE, $hostUuid, $e->getMessage()));
+            return false;
+        }
+    }
+
+    /**
+     * Logs the deletion of a service acknowledgement (AcknowledgementsController::delete with serviceId).
+     *
+     * @param string $hostUuid
+     * @param string $serviceUuid
+     * @param array $acknowledgement Latest Statusengine acknowledgement of the service (toArray()), empty if not found
+     * @return bool
+     */
+    public function logServiceAckDelete(string $hostUuid, string $serviceUuid, array $acknowledgement): bool {
+        try {
+            return $this->saveServiceEvent(EventlogTypes::SERVICE_ACK_DELETE, $hostUuid, $serviceUuid, [
+                'command'    => 'REMOVE_SVC_ACKNOWLEDGEMENT',
+                // Author of the deleted acknowledgement (free text), not the user who deleted it
+                'ack_author' => (string)($acknowledgement['author_name'] ?? ''),
+                'comment'    => (string)($acknowledgement['comment_data'] ?? ''),
+                'entry_time' => (int)($acknowledgement['entry_time'] ?? 0),
+                'sticky'     => (int)($acknowledgement['is_sticky'] ?? 0) > 0,
+                'notify'     => (int)($acknowledgement['notify_contacts'] ?? 0) > 0,
+            ]);
+        } catch (\Throwable $e) {
+            Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for service %s: %s', EventlogTypes::SERVICE_ACK_DELETE, $serviceUuid, $e->getMessage()));
             return false;
         }
     }
@@ -308,6 +375,25 @@ class ExternalCommandEventlogger {
             }
         } catch (\Throwable $e) {
             Log::error(sprintf('ExternalCommandEventlogger: Could not read status of host %s: %s', $hostUuid, $e->getMessage()));
+        }
+        return null;
+    }
+
+    /**
+     * @param string $serviceUuid
+     * @return int|null 0 = Ok, 1 = Warning, 2 = Critical, 3 = Unknown, null if the service has no status (yet)
+     */
+    private function getCurrentServiceState(string $serviceUuid): ?int {
+        try {
+            $DbBackend = new DbBackend();
+            $ServicestatusFields = new ServicestatusFields($DbBackend);
+            $ServicestatusFields->currentState();
+            $servicestatus = $DbBackend->getServicestatusTable()->byUuid($serviceUuid, $ServicestatusFields);
+            if (isset($servicestatus['Servicestatus']['current_state'])) {
+                return (int)$servicestatus['Servicestatus']['current_state'];
+            }
+        } catch (\Throwable $e) {
+            Log::error(sprintf('ExternalCommandEventlogger: Could not read status of service %s: %s', $serviceUuid, $e->getMessage()));
         }
         return null;
     }

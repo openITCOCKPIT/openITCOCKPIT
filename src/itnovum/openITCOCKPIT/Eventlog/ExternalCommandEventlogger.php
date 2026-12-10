@@ -444,9 +444,7 @@ class ExternalCommandEventlogger {
 
     /**
      * Logs a custom host notification (ExternalCommands::sendCustomHostNotification()).
-     * The options are evaluated as the "Send custom notification" modal sets them: 1 = forced, 2 = broadcast.
-     * TODO ITC-3897: Naemon documents the bitmask the other way round (1 = broadcast, 2 = forced),
-     * this is still to be clarified.
+     * The options are a bitmask as Naemon evaluates it (naemon/common.h): 1 = broadcast, 2 = forced, 4 = increment.
      *
      * @param string $hostUuid
      * @param int $options
@@ -461,8 +459,8 @@ class ExternalCommandEventlogger {
                 'author_input' => $authorInput,
                 'comment'      => $comment,
                 'options'      => $options,
-                'forced'       => ($options & 1) === 1,
-                'broadcast'    => ($options & 2) === 2,
+                'broadcast'    => ($options & 1) === 1,
+                'forced'       => ($options & 2) === 2,
             ]);
         } catch (\Throwable $e) {
             Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for host %s: %s', EventlogTypes::HOST_CUSTOM_NOTIFICATION, $hostUuid, $e->getMessage()));
@@ -472,7 +470,7 @@ class ExternalCommandEventlogger {
 
     /**
      * Logs a custom service notification (ExternalCommands::sendCustomServiceNotification()).
-     * The options are evaluated like in logHostCustomNotification(): 1 = forced, 2 = broadcast (see TODO there).
+     * The options are a bitmask as Naemon evaluates it (naemon/common.h): 1 = broadcast, 2 = forced, 4 = increment.
      *
      * @param string $hostUuid
      * @param string $serviceUuid
@@ -488,8 +486,8 @@ class ExternalCommandEventlogger {
                 'author_input' => $authorInput,
                 'comment'      => $comment,
                 'options'      => $options,
-                'forced'       => ($options & 1) === 1,
-                'broadcast'    => ($options & 2) === 2,
+                'broadcast'    => ($options & 1) === 1,
+                'forced'       => ($options & 2) === 2,
             ]);
         } catch (\Throwable $e) {
             Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for service %s: %s', EventlogTypes::SERVICE_CUSTOM_NOTIFICATION, $serviceUuid, $e->getMessage()));

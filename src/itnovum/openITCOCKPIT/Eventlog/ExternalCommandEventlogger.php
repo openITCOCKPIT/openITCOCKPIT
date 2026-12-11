@@ -28,10 +28,13 @@ declare(strict_types=1);
 namespace App\itnovum\openITCOCKPIT\Eventlog;
 
 use App\Model\Entity\Host;
+use App\Model\Table\ContainersTable;
 use App\Model\Table\EventlogsTable;
+use App\Model\Table\HostgroupsTable;
 use App\Model\Table\HostsTable;
 use App\Model\Table\ServicesTable;
 use Authentication\IdentityInterface;
+use Cake\Core\Plugin;
 use Cake\Log\Log;
 use Cake\ORM\TableRegistry;
 use itnovum\openITCOCKPIT\Core\DbBackend;
@@ -655,6 +658,203 @@ class ExternalCommandEventlogger {
     }
 
     /**
+     * Logs a downtime for all hosts of a host group (Systemdowntimes/addHostgroupdowntime).
+     * openITCOCKPIT resolves the hosts (incl. hosts of the host group's host templates) and sends one host downtime
+     * per host (ExternalCommands::setHostgroupDowntime()). These are not logged one by one, see data.host_count.
+     * The event is saved for the container the host group belongs to.
+     *
+     * @param int $hostgroupId
+     * @param int $start
+     * @param int $end
+     * @param int $downtimetype 0 = host only, 1 = host incl. services, 2 = triggered, 3 = non triggered
+     * @param string $comment
+     * @param string $authorInput
+     * @return bool
+     */
+    public function logHostgroupDowntimeCreate(int $hostgroupId, int $start, int $end, int $downtimetype, string $comment, string $authorInput): bool {
+        try {
+            /** @var HostgroupsTable $HostgroupsTable */
+            $HostgroupsTable = TableRegistry::getTableLocator()->get('Hostgroups');
+            $hosts = $HostgroupsTable->getHostsByHostgroupUuidForExternalcommandsIncludeingHosttemplateHosts(
+                $HostgroupsTable->getHostgroupUuidById($hostgroupId)
+            );
+
+            return $this->saveHostgroupEvent(EventlogTypes::HOSTGROUP_DOWNTIME_CREATE, $hostgroupId, [
+                'command'          => self::HOST_DOWNTIME_COMMANDS[$downtimetype] ?? self::HOST_DOWNTIME_COMMANDS[0],
+                'author_input'     => $authorInput,
+                'comment'          => $comment,
+                'start'            => $start,
+                'end'              => $end,
+                'downtimetype'     => $downtimetype,
+                'include_services' => $downtimetype === 1,
+                'host_count'       => count($hosts['hosts'] ?? []),
+            ]);
+        } catch (\Throwable $e) {
+            Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for host group %s: %s', EventlogTypes::HOSTGROUP_DOWNTIME_CREATE, $hostgroupId, $e->getMessage()));
+            return false;
+        }
+    }
+
+    /**
+     * Logs a downtime for all hosts of a container (Systemdowntimes/addContainerdowntime).
+     * The controller resolves the hosts (optionally recursive) and sends one host downtime per host.
+     * These are not logged one by one, see data.host_count.
+     *
+     * @param int $containerId
+     * @param bool $isRecursive
+     * @param int $hostCount Number of hosts that got a downtime
+     * @param int $start
+     * @param int $end
+     * @param int $downtimetype 0 = host only, 1 = host incl. services, 2 = triggered, 3 = non triggered
+     * @param string $comment
+     * @param string $authorInput
+     * @return bool
+     */
+    public function logContainerDowntimeCreate(int $containerId, bool $isRecursive, int $hostCount, int $start, int $end, int $downtimetype, string $comment, string $authorInput): bool {
+        try {
+            return $this->saveContainerEvent(EventlogTypes::CONTAINER_DOWNTIME_CREATE, $containerId, [
+                'command'          => self::HOST_DOWNTIME_COMMANDS[$downtimetype] ?? self::HOST_DOWNTIME_COMMANDS[0],
+                'author_input'     => $authorInput,
+                'comment'          => $comment,
+                'start'            => $start,
+                'end'              => $end,
+                'downtimetype'     => $downtimetype,
+                'include_services' => $downtimetype === 1,
+                'is_recursive'     => $isRecursive,
+                'host_count'       => $hostCount,
+            ]);
+        } catch (\Throwable $e) {
+            Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for container %s: %s', EventlogTypes::CONTAINER_DOWNTIME_CREATE, $containerId, $e->getMessage()));
+            return false;
+        }
+    }
+
+    /**
+     * Logs creating or deleting a recurring downtime (Systemdowntimes/add*downtime with is_recurring, Systemdowntimes/delete).
+     * Recurring downtimes are only stored in the systemdowntimes table, the RecurringDowntimesCommand cronjob sends the
+     * downtimes to the monitoring engine later. Therefore there is no data.command.
+     *
+     * The event is saved for the object of the recurring downtime (host, service, host group or container).
+     * data.from_time is the start time as stored in the database (server time, see data.timezone).
+     *
+     * @param bool $create
+     * @param array $systemdowntime Systemdowntime entity as array (from_time already in server time)
+     * @return bool
+     */
+    public function logRecurringDowntime(bool $create, array $systemdowntime): bool {
+        $objectTypeId = (int)($systemdowntime['objecttype_id'] ?? 0);
+        $eventTypes = [
+            OBJECT_HOST      => [EventlogTypes::HOST_RECURRING_DOWNTIME_CREATE, EventlogTypes::HOST_RECURRING_DOWNTIME_DELETE],
+            OBJECT_SERVICE   => [EventlogTypes::SERVICE_RECURRING_DOWNTIME_CREATE, EventlogTypes::SERVICE_RECURRING_DOWNTIME_DELETE],
+            OBJECT_HOSTGROUP => [EventlogTypes::HOSTGROUP_RECURRING_DOWNTIME_CREATE, EventlogTypes::HOSTGROUP_RECURRING_DOWNTIME_DELETE],
+            OBJECT_NODE      => [EventlogTypes::CONTAINER_RECURRING_DOWNTIME_CREATE, EventlogTypes::CONTAINER_RECURRING_DOWNTIME_DELETE],
+            OBJECT_SATELLITE => [EventlogTypes::SATELLITE_RECURRING_DOWNTIME_CREATE, EventlogTypes::SATELLITE_RECURRING_DOWNTIME_DELETE],
+        ];
+        if (!isset($eventTypes[$objectTypeId])) {
+            return false;
+        }
+        $eventType = $eventTypes[$objectTypeId][$create ? 0 : 1];
+
+        try {
+            $objectId = (int)($systemdowntime['object_id'] ?? 0);
+            $downtimetype = (int)($systemdowntime['downtimetype_id'] ?? 0);
+
+            $weekdays = [];
+            if (!empty($systemdowntime['weekdays'])) {
+                $weekdays = array_map('intval', explode(',', (string)$systemdowntime['weekdays']));
+                // Stored in the order they were selected in the form
+                sort($weekdays);
+            }
+
+            $data = [
+                'systemdowntime_id' => isset($systemdowntime['id']) ? (int)$systemdowntime['id'] : null,
+                // Like other deletions: the author of the deleted downtime is not the user who deleted it
+                ($create ? 'author_input' : 'downtime_author') => (string)($systemdowntime['author'] ?? ''),
+                'comment'           => (string)($systemdowntime['comment'] ?? ''),
+                'weekdays'          => $weekdays,
+                'day_of_month'      => (string)($systemdowntime['day_of_month'] ?? ''),
+                'from_time'         => (string)($systemdowntime['from_time'] ?? ''),
+                'timezone'          => date_default_timezone_get(),
+                'duration'          => (int)($systemdowntime['duration'] ?? 0), // minutes
+            ];
+
+            switch ($objectTypeId) {
+                case OBJECT_HOST:
+                    /** @var HostsTable $HostsTable */
+                    $HostsTable = TableRegistry::getTableLocator()->get('Hosts');
+                    $data['object_type'] = 'host';
+                    $data['downtimetype'] = $downtimetype;
+                    $data['include_services'] = $downtimetype === 1;
+                    return $this->saveHostEvent($eventType, (string)$HostsTable->getHostUuidById($objectId), $data);
+
+                case OBJECT_SERVICE:
+                    /** @var ServicesTable $ServicesTable */
+                    $ServicesTable = TableRegistry::getTableLocator()->get('Services');
+                    $service = $ServicesTable->getServiceByIdForDowntimeCreation($objectId);
+                    $data['object_type'] = 'service';
+                    return $this->saveServiceEvent($eventType, (string)$service->get('host')->get('uuid'), (string)$service->get('uuid'), $data);
+
+                case OBJECT_HOSTGROUP:
+                    $data['object_type'] = 'hostgroup';
+                    $data['downtimetype'] = $downtimetype;
+                    $data['include_services'] = $downtimetype === 1;
+                    return $this->saveHostgroupEvent($eventType, $objectId, $data);
+
+                case OBJECT_NODE:
+                    $data['object_type'] = 'container';
+                    $data['downtimetype'] = $downtimetype;
+                    $data['include_services'] = $downtimetype === 1;
+                    $data['is_recursive'] = (int)($systemdowntime['is_recursive'] ?? 0) === 1;
+                    return $this->saveContainerEvent($eventType, $objectId, $data);
+
+                case OBJECT_SATELLITE:
+                    $data['object_type'] = 'satellite';
+                    $data['downtimetype'] = $downtimetype;
+                    $data['include_services'] = $downtimetype === 1;
+                    return $this->saveSatelliteEvent($eventType, $objectId, $data);
+
+                default:
+                    return false;
+            }
+        } catch (\Throwable $e) {
+            Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for systemdowntime %s: %s', $eventType, $systemdowntime['id'] ?? 'new', $e->getMessage()));
+            return false;
+        }
+    }
+
+    /**
+     * Logs a downtime for all hosts of a satellite (DistributeModule: Satellites/addSatelliteDowntime).
+     * The controller sends one host downtime per host the user has write permissions for.
+     * These are not logged one by one, see data.host_count.
+     *
+     * @param int $satelliteId
+     * @param int $hostCount Number of hosts that got a downtime
+     * @param int $start
+     * @param int $end
+     * @param int $downtimetype 0 = host only, 1 = host incl. services, 2 = triggered, 3 = non triggered
+     * @param string $comment
+     * @param string $authorInput
+     * @return bool
+     */
+    public function logSatelliteDowntimeCreate(int $satelliteId, int $hostCount, int $start, int $end, int $downtimetype, string $comment, string $authorInput): bool {
+        try {
+            return $this->saveSatelliteEvent(EventlogTypes::SATELLITE_DOWNTIME_CREATE, $satelliteId, [
+                'command'          => self::HOST_DOWNTIME_COMMANDS[$downtimetype] ?? self::HOST_DOWNTIME_COMMANDS[0],
+                'author_input'     => $authorInput,
+                'comment'          => $comment,
+                'start'            => $start,
+                'end'              => $end,
+                'downtimetype'     => $downtimetype,
+                'include_services' => $downtimetype === 1,
+                'host_count'       => $hostCount,
+            ]);
+        } catch (\Throwable $e) {
+            Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for satellite %s: %s', EventlogTypes::SATELLITE_DOWNTIME_CREATE, $satelliteId, $e->getMessage()));
+            return false;
+        }
+    }
+
+    /**
      * Logs the deletion of a host downtime (DowntimesController::delete).
      * If $includeServices is true, the service downtimes of the host that belong to this downtime got deleted as well.
      *
@@ -824,6 +1024,73 @@ class ExternalCommandEventlogger {
             Log::error(sprintf('ExternalCommandEventlogger: Could not read status of service %s: %s', $serviceUuid, $e->getMessage()));
         }
         return null;
+    }
+
+    /**
+     * Saves an event for a host group. Name is the host group name,
+     * the container is the one the host group belongs to (parent of the host group's container).
+     *
+     * @param string $type
+     * @param int $hostgroupId
+     * @param array $data
+     * @return bool
+     */
+    private function saveHostgroupEvent(string $type, int $hostgroupId, array $data): bool {
+        /** @var HostgroupsTable $HostgroupsTable */
+        $HostgroupsTable = TableRegistry::getTableLocator()->get('Hostgroups');
+        $hostgroup = $HostgroupsTable->getHostgroupById($hostgroupId);
+        $container = $hostgroup->get('container');
+
+        $data = array_merge([
+            'source'         => $this->source,
+            'hostgroup_uuid' => $hostgroup->get('uuid'),
+        ], $data);
+
+        return $this->save($type, 'Hostgroup', $hostgroupId, (string)$container->get('name'), $data, [(int)$container->get('parent_id')]);
+    }
+
+    /**
+     * Saves an event for a container. Name is the container name, the container is the container itself.
+     *
+     * @param string $type
+     * @param int $containerId
+     * @param array $data
+     * @return bool
+     */
+    private function saveContainerEvent(string $type, int $containerId, array $data): bool {
+        /** @var ContainersTable $ContainersTable */
+        $ContainersTable = TableRegistry::getTableLocator()->get('Containers');
+        $container = $ContainersTable->get($containerId);
+
+        $data = array_merge([
+            'source' => $this->source,
+        ], $data);
+
+        return $this->save($type, 'Container', $containerId, (string)$container->get('name'), $data, [$containerId]);
+    }
+
+    /**
+     * Saves an event for a satellite (DistributeModule). Name is the satellite name,
+     * the container is the container of the satellite.
+     *
+     * @param string $type
+     * @param int $satelliteId
+     * @param array $data
+     * @return bool
+     */
+    private function saveSatelliteEvent(string $type, int $satelliteId, array $data): bool {
+        if (!Plugin::isLoaded('DistributeModule')) {
+            return false;
+        }
+
+        $SatellitesTable = TableRegistry::getTableLocator()->get('DistributeModule.Satellites');
+        $satellite = $SatellitesTable->get($satelliteId);
+
+        $data = array_merge([
+            'source' => $this->source,
+        ], $data);
+
+        return $this->save($type, 'Satellite', $satelliteId, (string)$satellite->get('name'), $data, [(int)$satellite->get('container_id')]);
     }
 
     /**

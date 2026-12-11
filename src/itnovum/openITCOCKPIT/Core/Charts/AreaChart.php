@@ -461,8 +461,8 @@ class AreaChart {
 
         // Compute Y1 axis range (with override if set)
         $y1Vals = array_column($series1, 'value');
-        $this->minY1 = $this->y1MinOverride !== null ? $this->y1MinOverride : min($y1Vals);
-        $this->maxY1 = $this->y1MaxOverride !== null ? $this->y1MaxOverride : max($y1Vals);
+        $this->minY1 = $this->y1MinOverride !== null ? $this->y1MinOverride : min($y1Vals ?: [0]);
+        $this->maxY1 = $this->y1MaxOverride !== null ? $this->y1MaxOverride : max($y1Vals ?: [0]);
         if ($this->minY1 > $this->maxY1) {
             [$this->minY1, $this->maxY1] = [$this->maxY1, $this->minY1];
         }
@@ -470,8 +470,8 @@ class AreaChart {
         // Compute Y2 axis range if second series is present
         if (!empty($series2)) {
             $y2Vals = array_column($series2, 'value');
-            $this->minY2 = $this->y2MinOverride !== null ? $this->y2MinOverride : min($y2Vals);
-            $this->maxY2 = $this->y2MaxOverride !== null ? $this->y2MaxOverride : max($y2Vals);
+            $this->minY2 = $this->y2MinOverride !== null ? $this->y2MinOverride : min($y2Vals ?: [0]);
+            $this->maxY2 = $this->y2MaxOverride !== null ? $this->y2MaxOverride : max($y2Vals ?: [0]);
             if ($this->minY2 > $this->maxY2) {
                 [$this->minY2, $this->maxY2] = [$this->maxY2, $this->minY2];
             }

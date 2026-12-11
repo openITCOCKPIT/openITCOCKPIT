@@ -177,44 +177,54 @@ class ChartRenderClient {
      */
     public function getAreaChartAsPngStream($data, bool $usePhpRenderer = true) {
         if ($usePhpRenderer) {
-            $Chart = new AreaChart($this->width, $this->height);
-            $Chart->setTitle($this->title);
-            $Chart->setXStart($this->startTimestamp);
-            $Chart->setXEnd($this->endTimestamp);
-            $Chart->setGapThreshold((3600 * 5)); // Make a gap in the chart, if is the timespan between two data points is more than 5 hours
-            $Chart->setTheme($this->theme);
-            $series1 = [];
-            $series2 = [];
-            $unit1 = !empty($data[0]['datasource']['unit']) ? $data[0]['datasource']['unit'] : '';
-            $unit2 = !empty($data[1]['datasource']['unit']) ? $data[1]['datasource']['unit'] : '';
-            $legend1 = !empty($data[0]['datasource']['label']) ? $data[0]['datasource']['label'] : '';
-            $legend2 = !empty($data[1]['datasource']['label']) ? $data[1]['datasource']['label'] : '';
-            $legend1 = Text::truncateMiddle($legend1, 70);
-            $legend2 = Text::truncateMiddle($legend2, 70);
+            try {
+                $Chart = new AreaChart($this->width, $this->height);
+                $Chart->setTitle($this->title);
+                $Chart->setXStart($this->startTimestamp);
+                $Chart->setXEnd($this->endTimestamp);
+                $Chart->setGapThreshold((3600 * 5)); // Make a gap in the chart, if is the timespan between two data points is more than 5 hours
+                $Chart->setTheme($this->theme);
+                $series1 = [];
+                $series2 = [];
+                $unit1 = !empty($data[0]['datasource']['unit']) ? $data[0]['datasource']['unit'] : '';
+                $unit2 = !empty($data[1]['datasource']['unit']) ? $data[1]['datasource']['unit'] : '';
+                $legend1 = !empty($data[0]['datasource']['label']) ? $data[0]['datasource']['label'] : '';
+                $legend2 = !empty($data[1]['datasource']['label']) ? $data[1]['datasource']['label'] : '';
+                $legend1 = Text::truncateMiddle($legend1, 70);
+                $legend2 = Text::truncateMiddle($legend2, 70);
 
-            foreach ($data[0]['data'] as $ts => $val) {
-                $series1[] = [
-                    'timestamp' => $ts,
-                    'value'     => $val,
-                ];
-            }
-            if (!empty($data[1]['data'])) {
-                foreach ($data[1]['data'] as $ts => $val) {
-                    $series2[] = [
+                foreach ($data[0]['data'] as $ts => $val) {
+                    $series1[] = [
                         'timestamp' => $ts,
                         'value'     => $val,
                     ];
                 }
-            }
+                if (!empty($data[1]['data'])) {
+                    foreach ($data[1]['data'] as $ts => $val) {
+                        $series2[] = [
+                            'timestamp' => $ts,
+                            'value'     => $val,
+                        ];
+                    }
+                }
 
-            $Chart->setData($series1, $series2);
-            $Chart->setY1Unit($unit1);
-            $Chart->setY2Unit($unit2);
-            $Chart->setLegend($legend1, $legend2);
+                $Chart->setData($series1, $series2);
+                $Chart->setY1Unit($unit1);
+                $Chart->setY2Unit($unit2);
+                $Chart->setLegend($legend1, $legend2);
 
-            try {
                 return $Chart->getImageAsPngStream();
             } catch (\Exception $e) {
+                $ErrorImage = new ErrorImage($this->width, $this->height);
+                $ErrorImage->setHeadline(sprintf(
+                    'Error: %s %s',
+                    $e->getCode(),
+                    $e->getMessage()
+                ));
+                $ErrorImage->setErrorText($e->getMessage());
+
+                return $ErrorImage->getImageAsPngStream();
+            } catch (\Throwable $e) {
                 $ErrorImage = new ErrorImage($this->width, $this->height);
                 $ErrorImage->setHeadline(sprintf(
                     'Error: %s %s',

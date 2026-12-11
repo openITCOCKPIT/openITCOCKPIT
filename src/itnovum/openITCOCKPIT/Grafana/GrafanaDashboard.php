@@ -82,16 +82,16 @@ class GrafanaDashboard {
         "panels"               => [],
 
 
-        "uid"        => null,
-        "title"      => "",
-        "tags"       => [],
+        "uid"           => null,
+        "title"         => "",
+        "tags"          => [],
         //"style" => "light",
-        "timezone"   => "browser",
-        "time"       => [
+        "timezone"      => "browser",
+        "time"          => [
             "from" => "now-6h",
             "to"   => "now"
         ],
-        "timepicker" => [
+        "timepicker"    => [
             "refresh_intervals" => [
                 "5s",
                 "10s",
@@ -116,13 +116,18 @@ class GrafanaDashboard {
                 "30d"
             ],
         ],
-        "templating" => [
+        "templating"    => [
             "list" => []
         ],
-        "rows"       => [
+        "rows"          => [
             //Insert rows here
         ],
-        "version"    => 0,
+        "version"       => 0,
+
+        // We still use the legacy "rows" layout, so Grafana has to migrate the dashboard (rows => panels with gridPos happens in schemaVersion 16).
+        // Without schemaVersion Grafana assumes 0 and the migration for < 14 would overwrite "graphTooltip" with the legacy "sharedCrosshair" field.
+        // Version 14 keeps graphTooltip (0 = default, 1 = shared crosshair, 2 = shared tooltip) and still runs the rows => panels migration.
+        "schemaVersion" => 14,
     ];
 
     /**

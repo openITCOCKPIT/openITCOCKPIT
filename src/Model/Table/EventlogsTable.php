@@ -29,6 +29,7 @@ namespace App\Model\Table;
 
 use App\itnovum\openITCOCKPIT\Filter\EventlogsFilter;
 use App\Lib\Traits\PaginationAndScrollIndexTrait;
+use Cake\Database\Expression\QueryExpression;
 use Cake\Log\Log;
 use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\Table;
@@ -187,14 +188,48 @@ class EventlogsTable extends Table {
             ->enableHydration($enableHydration);
 
         $where = $EventlogsFilter->indexFilter();
-        $having = [];
+
+        // ITC-3897: Filter on the current values (user still exists) and on the values stored with the event,
+        // so events of deleted or renamed users are found as well. Plain WHERE instead of HAVING on the computed columns.
+        $currentUserName = $query->func()->concat([
+            'Users.firstname' => 'identifier',
+            ' ',
+            'Users.lastname'  => 'identifier'
+        ]);
+
+        // Object: name stored with the event. For user events the object is the user itself,
+        // shown with the current name if the user still exists.
         if (isset($where['name LIKE'])) {
-            $having['name LIKE'] = $where['name LIKE'];
+            $value = $where['name LIKE'];
             unset($where['name LIKE']);
+            $query->where(function (QueryExpression $exp) use ($value, $currentUserName) {
+                return $exp->or([
+                    'Eventlogs.name LIKE' => $value,
+                    $exp->and(['Eventlogs.model' => 'User'])->like($currentUserName, $value)
+                ]);
+            });
         }
+
+        // User who triggered the event
+        if (isset($where['user_name LIKE'])) {
+            $value = $where['user_name LIKE'];
+            unset($where['user_name LIKE']);
+            $query->where(function (QueryExpression $exp) use ($value, $currentUserName) {
+                return $exp->or([
+                    'Eventlogs.user_name LIKE' => $value
+                ])->like($currentUserName, $value);
+            });
+        }
+
         if (isset($where['user_email LIKE'])) {
-            $having['user_email LIKE'] = $where['user_email LIKE'];
+            $value = $where['user_email LIKE'];
             unset($where['user_email LIKE']);
+            $query->where(function (QueryExpression $exp) use ($value) {
+                return $exp->or([
+                    'Eventlogs.user_email LIKE' => $value,
+                    'Users.email LIKE'          => $value
+                ]);
+            });
         }
 
         $where['Eventlogs.created >='] = date('Y-m-d H:i:s', $EventlogsFilter->getFrom());
@@ -203,9 +238,6 @@ class EventlogsTable extends Table {
         $query->groupBy(['Eventlogs.id']);
 
         $query->where($where);
-        if (!empty($having)) {
-            $query->having($having);
-        }
         $query->orderBy(
             array_merge(
                 $EventlogsFilter->getOrderForPaginator('Eventlogs.id', 'desc'),

@@ -27,6 +27,8 @@ declare(strict_types=1);
 
 namespace App\itnovum\openITCOCKPIT\Eventlog;
 
+use Cake\Core\Plugin;
+
 /**
  * ITC-3897
  * Central registry of all event log types.
@@ -406,6 +408,57 @@ class EventlogTypes {
             $categories[$type] = $definition['category'];
         }
         return $categories;
+    }
+
+    /**
+     * Labels of the categories, in the order they are shown in the type filter
+     *
+     * @return array<string, string> category => translation
+     */
+    public static function getCategoryTranslations(): array {
+        return [
+            self::CATEGORY_USER            => __('Users'),
+            self::CATEGORY_DOWNTIME        => __('Downtimes'),
+            self::CATEGORY_ACKNOWLEDGEMENT => __('Acknowledgements'),
+            self::CATEGORY_NOTIFICATION    => __('Notifications'),
+            self::CATEGORY_CHECK           => __('Checks'),
+            self::CATEGORY_SYSTEM          => __('System'),
+        ];
+    }
+
+    /**
+     * Object types (Eventlogs.model) for the filter "Object type"
+     *
+     * @return array<string, string> model => translation
+     */
+    public static function getObjectTypeTranslations(): array {
+        $objectTypes = [
+            'Host'      => __('Host'),
+            'Service'   => __('Service'),
+            'Hostgroup' => __('Host group'),
+            'Container' => __('Container'),
+        ];
+        if (Plugin::isLoaded('DistributeModule')) {
+            $objectTypes['Satellite'] = __('Satellite');
+        }
+        $objectTypes['User'] = __('User');
+        return $objectTypes;
+    }
+
+    /**
+     * All types of the given categories. Unknown categories are ignored.
+     *
+     * @param string[] $categories
+     * @return string[]
+     */
+    public static function getTypesByCategories(array $categories): array {
+        $types = [];
+        foreach (self::getCategories() as $type => $category) {
+            if (in_array($category, $categories, true)) {
+                $types[] = $type;
+            }
+        }
+        return $types;
     }
 
     public static function exists(string $type): bool {

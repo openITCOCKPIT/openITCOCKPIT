@@ -86,7 +86,11 @@ class EventlogsController extends AppController {
         $this->set('logTypes', $logTypes);
         $this->set('typeTranslations', $typeTranslations);
         $this->set('typeIconClasses', $typeIconClasses);
-        $this->viewBuilder()->setOption('serialize', ['all_events', 'logTypes', 'typeTranslations', 'typeIconClasses']);
+        // ITC-3897: For the type filter, grouped by category
+        $this->set('typeCategories', EventlogTypes::getCategories());
+        $this->set('categoryTranslations', EventlogTypes::getCategoryTranslations());
+        $this->set('objectTypes', EventlogTypes::getObjectTypeTranslations());
+        $this->viewBuilder()->setOption('serialize', ['all_events', 'logTypes', 'typeTranslations', 'typeIconClasses', 'typeCategories', 'categoryTranslations', 'objectTypes']);
     }
 
     /**
@@ -253,15 +257,34 @@ class EventlogsController extends AppController {
      *
      * @return string[]
      */
+    /**
+     * ITC-3897
+     * Requested event types: types[] plus all types of categories[] (a whole category is sent as category
+     * to keep the URL short). Unknown types and categories are ignored.
+     * Nothing requested = all event types.
+     *
+     * @return string[]
+     */
     private function getRequestedLogTypes(): array {
         $logTypes = $this->request->getQuery('types', []);
         if (!is_array($logTypes)) {
             $logTypes = [$logTypes];
         }
-        if (empty($logTypes)) {
+        $categories = $this->request->getQuery('categories', []);
+        if (!is_array($categories)) {
+            $categories = [$categories];
+        }
+
+        if (empty($logTypes) && empty($categories)) {
             return EventlogTypes::getTypes();
         }
-        return $logTypes;
+
+        $logTypes = array_merge(
+            array_values(array_filter(array_map('strval', $logTypes), [EventlogTypes::class, 'exists'])),
+            EventlogTypes::getTypesByCategories(array_map('strval', $categories))
+        );
+
+        return array_values(array_unique($logTypes));
     }
 
     private function getTypeTranslations() {

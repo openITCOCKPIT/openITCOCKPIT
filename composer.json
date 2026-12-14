@@ -28,6 +28,7 @@
         "ext-curl": "*",
         "ext-gd": "*",
         "ext-gearman": "*",
+        "ext-intl": "*",
         "ext-json": "*",
         "ext-openssl": "*",
         "ext-pcntl": "*",

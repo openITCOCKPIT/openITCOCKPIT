@@ -659,7 +659,12 @@ class SystemdowntimesController extends AppController {
             $Entities = [];
             foreach ($objectIds as $objectId) {
                 $tmpData = $data;
-                $tmpData['object_id'] = $objectId;
+                $tmpData['object_id'] = $objectId; // objectId is the containerId we want to add a downtime for
+
+                if (!$this->allowedByContainerId((int)$objectId)) {
+                    continue;
+                }
+
                 $Entity = $SystemdowntimesTable->newEntity($tmpData);
                 if ($Entity->hasErrors()) {
                     //On entity has an error so ALL entities has an error!
@@ -698,14 +703,14 @@ class SystemdowntimesController extends AppController {
 
                 foreach ($Entities as $Entity) {
 
-                    $containerId = $Entity->get('object_id');
+                    $containerId = (int)$Entity->get('object_id');
                     $containerIds = [$containerId];
                     if ($Entity->get('is_recursive') == 1) {
                         //Recursive container lookup is enabled
-                        //Lookup all child containers the user has write permissions to to select the hosts and create
+                        //Lookup all child containers the user has write permissions to select the hosts and create
                         //the downtimes
 
-                        if ($containerId == ROOT_CONTAINER) {
+                        if ($containerId === ROOT_CONTAINER) {
                             $childrenContainers = $ContainersTable->resolveChildrenOfContainerIds(ROOT_CONTAINER, true);
                         } else {
                             $childrenContainers = $ContainersTable->resolveChildrenOfContainerIds($containerId);

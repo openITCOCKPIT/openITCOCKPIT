@@ -27,7 +27,6 @@ declare(strict_types=1);
 
 namespace App\Model\Entity;
 
-use Cake\I18n\DateTime;
 use Cake\ORM\Entity;
 
 /**
@@ -35,6 +34,7 @@ use Cake\ORM\Entity;
  *
  * @property int $id
  * @property string $uuid
+ * @property int $container_id
  * @property string $name
  * @property string|null $description
  * @property string|null $public_title
@@ -48,11 +48,10 @@ use Cake\ORM\Entity;
  * @property \Cake\I18n\DateTime $created
  * @property \Cake\I18n\DateTime $modified
  *
- * @property \App\Model\Entity\StatuspagesToContainer[] $statuspages_to_containers
- * @property \App\Model\Entity\StatuspagesToHostgroup[] $statuspages_to_hostgroups
- * @property \App\Model\Entity\StatuspagesToHost[] $statuspages_to_hosts
- * @property \App\Model\Entity\StatuspagesToServicegroup[] $statuspages_to_servicegroups
- * @property \App\Model\Entity\StatuspagesToService[] $statuspages_to_services
+ * @property \App\Model\Entity\StatuspagesToHostgroup[] $hostgroups
+ * @property \App\Model\Entity\StatuspagesToHost[] $hosts
+ * @property \App\Model\Entity\StatuspagesToServicegroup[] $servicegroups
+ * @property \App\Model\Entity\StatuspagesToService[] $services
  */
 class Statuspage extends Entity {
     /**

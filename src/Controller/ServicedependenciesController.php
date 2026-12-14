@@ -128,6 +128,11 @@ class ServicedependenciesController extends AppController {
             $validateRequestEntity = $ServicedependenciesTable->newEntity($this->request->getData('Servicedependency'));
             $validateRequestEntity->set('uuid', UUID::v4());
 
+            if (!$this->isWritableContainer($validateRequestEntity->container_id)) {
+                $this->render403();
+                return;
+            }
+
             if ($validateRequestEntity->hasErrors()) {
                 $this->response = $this->response->withStatus(400);
                 $this->set('error', $validateRequestEntity->getErrors());
@@ -266,6 +271,12 @@ class ServicedependenciesController extends AppController {
         $TimeperiodsTable = TableRegistry::getTableLocator()->get('Timeperiods');
         /** @var ServicegroupsTable $ServicegroupsTable */
         $ServicegroupsTable = TableRegistry::getTableLocator()->get('Servicegroups');
+
+        $containerId = (int)$containerId;
+        if (!$this->isReadableContainer($containerId)) {
+            $this->render403();
+            return;
+        }
 
         if (!$ContainersTable->existsById($containerId)) {
             throw new NotFoundException(__('Invalid container'));

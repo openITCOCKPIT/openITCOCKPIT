@@ -620,17 +620,24 @@ class ContactgroupsController extends AppController {
         $this->viewBuilder()->setOption('serialize', ['containers']);
     }
 
-    public function loadContacts($containerIds = null) {
+    public function loadContacts($containerId = null) {
         if (!$this->isAngularJsRequest()) {
             throw new MethodNotAllowedException();
+        }
+
+        $containerId = (int)$containerId;
+
+        if (!$this->isReadableContainer($containerId)) {
+            $this->render403();
+            return;
         }
 
         /** @var ContainersTable $ContainersTable */
         $ContainersTable = TableRegistry::getTableLocator()->get('Containers');
         /** @var ContactsTable $ContactsTable */
         $ContactsTable = TableRegistry::getTableLocator()->get('Contacts');
-
-        $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerIds);
+        
+        $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerId);
         $contacts = $ContactsTable->contactsByContainerId($containerIds, 'list');
         $contacts = Api::makeItJavaScriptAble($contacts);
 

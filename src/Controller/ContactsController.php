@@ -157,6 +157,16 @@ class ContactsController extends AppController {
             $requestData = $this->request->getData();
             $requestData['Contact']['uuid'] = UUID::v4();
 
+
+            $containerIds = $requestData['Contact']['containers']['_ids'] ?? [];
+            if (!empty($containerIds)) { // otherwise we will not get validation errors for empty containers
+                if (!$this->areAllContainersWritable($containerIds)) {
+                    // User has selected a container he has no write permissions for.
+                    $this->render403();
+                    return;
+                }
+            }
+
             $contact = $ContactsTable->newEmptyEntity();
             $contact = $ContactsTable->patchEntity($contact, $requestData['Contact']);
 
@@ -236,7 +246,18 @@ class ContactsController extends AppController {
                 $contactBeforeEdit = $ContactsTable->getContactForEdit($id);
                 //Overwrite post data. User is not permitted to change container ids!
                 $requestData['Contact']['containers']['_ids'] = $contact['Contact']['containers']['_ids'];
+            } else {
+                // Containers are changeable by the user. Check if the user has write permissions to all containers of the contact.
+                $containerIds = $requestData['Contact']['containers']['_ids'] ?? [];
+                if (!empty($containerIds)) { // Keep validation errors for empty containers
+                    if (!$this->areAllContainersWritable($containerIds)) {
+                        // User has selected a container he has no write permissions for.
+                        $this->render403();
+                        return;
+                    }
+                }
             }
+
             if (!empty($requiredContainers)) {
                 //autofill required containers
                 foreach ($requiredContainers as $requiredContainerId) {
@@ -300,7 +321,6 @@ class ContactsController extends AppController {
             $this->render403();
             return;
         }
-
 
         if (!$ContactsTable->allowDelete($id)) {
             $usedBy = [
@@ -455,6 +475,10 @@ class ContactsController extends AppController {
                         $newContactData[$fieldToCopy] = $sourceContact[$fieldToCopy];
                     }
 
+                    if (!$this->allowedByContainerId($newContactData['containers']['_ids'])) {
+                        continue;
+                    }
+
                     $newContactEntity = $ContactsTable->newEntity($newContactData);
                 }
 
@@ -470,6 +494,7 @@ class ContactsController extends AppController {
                     $newContactData = $newContactEntity->toArray();
                     $action = 'edit';
                 }
+
                 $ContactsTable->save($newContactEntity);
 
                 $postData[$index]['Error'] = [];
@@ -522,6 +547,14 @@ class ContactsController extends AppController {
         if (!$ContactsTable->existsById($id)) {
             throw new NotFoundException(__('Invalid contact'));
         }
+
+
+        $contactForPermission = $ContactsTable->getContactForEdit($id);
+        if (!$this->allowedByContainerId($contactForPermission['Contact']['containers']['_ids'], false)) {
+            $this->render403();
+            return;
+        }
+        unset($contactForPermission);
 
         $contact = $ContactsTable->get($id);
 
@@ -604,7 +637,14 @@ class ContactsController extends AppController {
 
         $timePeriods = [];
         if (!empty($this->request->getData('container_ids', []))) {
-            $containerIds = $ContainersTable->resolveChildrenOfContainerIds($this->request->getData('container_ids'));
+            $containerIds = $this->request->getData('container_ids', []);
+            // user can edit contacts even if they don't have write permissions to all containers
+            if (!$this->allowedByContainerId($containerIds, false)) {
+                $this->render403();
+                return;
+            }
+
+            $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerIds);
             $timePeriods = $TimeperiodsTable->timeperiodsByContainerId($containerIds, 'list');
             $timePeriods = Api::makeItJavaScriptAble($timePeriods);
         }
@@ -635,6 +675,12 @@ class ContactsController extends AppController {
 
         if (!is_array($containerIds)) {
             $containerIds = [$containerIds];
+        }
+
+        // user can edit contacts even if they don't have write permissions to all containers
+        if (!$this->allowedByContainerId($containerIds, false)) {
+            $this->render403();
+            return;
         }
 
         $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerIds);

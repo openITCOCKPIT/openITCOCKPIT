@@ -134,6 +134,12 @@ class GrafanaUserdashboardsController extends AppController {
 
             $data = $this->request->getData('GrafanaUserdashboard', []);
             $entity = $GrafanaUserdashboardsTable->newEntity($data);
+
+            if (!$this->isWritableContainer($entity->container_id)) {
+                $this->render403();
+                return;
+            }
+
             $entity->set('configuration_id', $GrafanaConfigurationsTable->getConfigurationId());
             $entity->setAccess('configuration_id', false);
 
@@ -180,6 +186,11 @@ class GrafanaUserdashboardsController extends AppController {
 
         $dashboard = $GrafanaUserdashboardsTable->getGrafanaUserDashboardEdit($userdashboardId);
 
+        if (!$this->isWritableContainer($dashboard['container_id'])) {
+            $this->render403();
+            return;
+        }
+
         $rows = array_values($GrafanaUserdashboardsTable->extractRowsWithPanelsAndMetricsFromFindResult($dashboard));
         // Ensure we return arrays [] instead of objects {} for Angular
         foreach ($rows as $i => $row) {
@@ -224,6 +235,11 @@ class GrafanaUserdashboardsController extends AppController {
         if ($this->request->is('POST')) {
             $dashboard->setAccess('id', false);
             $dashboard = $GrafanaUserdashboardsTable->patchEntity($dashboard, $this->request->getData());
+
+            if (!$this->isWritableContainer($dashboard['container_id'])) {
+                $this->render403();
+                return;
+            }
 
             $GrafanaUserdashboardsTable->save($dashboard);
             if ($dashboard->hasErrors()) {
@@ -345,6 +361,7 @@ class GrafanaUserdashboardsController extends AppController {
         if ($refresh === null) {
             $refresh = 0;
         }
+        $GrafanaApiConfiguration->setDashboardStyle($this->request->getQuery('theme'));
         $iframeUrl = $GrafanaApiConfiguration->getIframeUrlForUserDashboard($dashboard->get('grafana_url'), $from, $refresh);
 
         $this->set('dashboardFoundInGrafana', $dashboardFoundInGrafana);
@@ -473,6 +490,11 @@ class GrafanaUserdashboardsController extends AppController {
                     $newDashboardEntity->set('name', $dashboardData['Dashboard']['name']);
                     $action = 'edit';
                 }
+
+                if (!$this->isWritableContainer($newDashboardEntity->container_id)) {
+                    continue;
+                }
+
                 $GrafanaUserdashboardsTable->save($newDashboardEntity);
 
                 $postData[$index]['Error'] = [];
@@ -1148,6 +1170,7 @@ class GrafanaUserdashboardsController extends AppController {
                         $GrafanaConfiguration->setRefresh($dashboard->refresh);
                         $GrafanaConfiguration->setRange($dashboard->range);
                         $GrafanaConfiguration->setGraphTooltip($dashboard->tooltip);
+                        $GrafanaConfiguration->setDashboardStyle($this->request->getQuery('theme'));
                         $iframeUrl = $GrafanaConfiguration->getIframeUrlForUserDashboard($dashboard->get('grafana_url'));
                     }
                 }

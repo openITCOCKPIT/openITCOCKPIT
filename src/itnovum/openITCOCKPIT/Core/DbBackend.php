@@ -68,6 +68,7 @@ class DbBackend {
 
     /**
      * @return bool
+     * @deprecated NDOUtils is not supported anymore. Please use Statusengine4 instead.
      */
     public function isNdoUtils() {
         return $this->backend === 'Nagios';
@@ -75,6 +76,7 @@ class DbBackend {
 
     /**
      * @return bool
+     * @deprecated CrateDB is not supported anymore. Please use Statusengine4 instead.
      */
     public function isCrateDb() {
         return $this->backend === 'Crate';

@@ -150,7 +150,7 @@ class TimeperiodsController extends AppController {
         $timeperiod = $timeperiod->toArray();
 
 
-        if (!$this->allowedByContainerId(Hash::extract($timeperiod, 'container_id'))) {
+        if (!$this->allowedByContainerId(Hash::extract($timeperiod, 'container_id'), false)) {
             $this->render403();
             return;
         }
@@ -173,6 +173,12 @@ class TimeperiodsController extends AppController {
         if ($this->request->is('post') && $this->isAngularJsRequest()) {
             $timeperiod = $TimeperiodsTable->newEmptyEntity();
             $timeperiod = $TimeperiodsTable->patchEntity($timeperiod, $this->request->getData('Timeperiod'));
+
+            if (!$this->isWritableContainer($timeperiod->container_id)) {
+                $this->render403();
+                return;
+            }
+
             $timeperiod->set('uuid', UUID::v4());
             $TimeperiodsTable->checkRules($timeperiod);
 
@@ -580,7 +586,12 @@ class TimeperiodsController extends AppController {
             throw new MethodNotAllowedException();
         }
 
-        $containerId = $this->request->getQuery('containerId');
+        $containerId = (int)$this->request->getQuery('containerId');
+
+        if (!$this->isReadableContainer($containerId)) {
+            $this->render403();
+            return;
+        }
 
         /** @var TimeperiodsTable $TimeperiodsTable */
         $TimeperiodsTable = TableRegistry::getTableLocator()->get('Timeperiods');
@@ -601,8 +612,13 @@ class TimeperiodsController extends AppController {
             throw new MethodNotAllowedException();
         }
 
-        $containerId = $this->request->getQuery('containerId');
+        $containerId = (int)$this->request->getQuery('containerId');
         $excludeTimperiodId = $this->request->getQuery('timeperiodId');
+
+        if (!$this->isReadableContainer($containerId)) {
+            $this->render403();
+            return;
+        }
 
         /** @var TimeperiodsTable $TimeperiodsTable */
         $TimeperiodsTable = TableRegistry::getTableLocator()->get('Timeperiods');

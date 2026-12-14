@@ -88,6 +88,7 @@ class UserDefaultTemplatesToContainersTable extends Table {
 
         $validator
             ->integer('container_id')
+            ->requirePresence('container_id', 'create')
             ->notEmptyString('container_id');
 
         return $validator;

@@ -390,7 +390,13 @@ class WizardsController extends AppController {
         }
 
         $hosttemplateType = GENERIC_HOST;
+        $containerId = (int)$containerId;
 
+        if (!$this->isReadableContainer($containerId)) {
+            $this->render403();
+            return;
+        }
+        
         /** @var ContainersTable $ContainersTable */
         $ContainersTable = TableRegistry::getTableLocator()->get('Containers');
         /** @var HosttemplatesTable $HosttemplatesTable */

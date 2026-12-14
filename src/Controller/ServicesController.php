@@ -22,7 +22,6 @@
 //     under the terms of the openITCOCKPIT Enterprise Edition license agreement.
 //     License agreement and license key will be shipped with the order
 //     confirmation.
-//
 
 // 2.
 //	If you purchased an openITCOCKPIT Enterprise Edition you can use this file
@@ -2347,26 +2346,23 @@ class ServicesController extends AppController {
         if (!$this->isAngularJsRequest()) {
             throw new MethodNotAllowedException();
         }
-        $containerId = $this->request->getQuery('containerId', 0);
+        $containerId = (int)$this->request->getQuery('containerId', 0);
         $selected = $this->request->getQuery('selected');
         $ServiceFilter = new ServiceFilter($this->request);
         $recursive = $this->request->getQuery('recursive', false) === 'true';
-        $containerIds = [ROOT_CONTAINER, $containerId];
+
+        if (!$this->isReadableContainer($containerId)) {
+            $this->render403();
+            return;
+        }
 
         /** @var ContainersTable $ContainersTable */
         $ContainersTable = TableRegistry::getTableLocator()->get('Containers');
 
-        if ($recursive === false) {
-            if ($containerId == ROOT_CONTAINER) {
-                //Don't panic! Only root users can edit /root objects ;)
-                //So no loss of selected hosts/host templates
-                $containerIds = $ContainersTable->resolveChildrenOfContainerIds(ROOT_CONTAINER, true);
-            }
-        } else {
-            //Also include child containers
-            if ($containerId != ROOT_CONTAINER) {
-                $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerId, false);
-            }
+        $containerIds = [ROOT_CONTAINER, $containerId];
+        if ($recursive) {
+            $resolveRoot = ($containerId === ROOT_CONTAINER && $this->hasRootPrivileges);
+            $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerId, $resolveRoot);
         }
 
         $ServiceCondition = new ServiceConditions($ServiceFilter->indexFilter());
@@ -3135,6 +3131,10 @@ class ServicesController extends AppController {
         $CommandsTable = TableRegistry::getTableLocator()->get('Commands');
         /** @var CommandargumentsTable $CommandargumentsTable */
         $CommandargumentsTable = TableRegistry::getTableLocator()->get('Commandarguments');
+        /** @var ServicesTable $ServicesTable */
+        $ServicesTable = TableRegistry::getTableLocator()->get('Services');
+        /** @var HostsTable $HostsTable */
+        $HostsTable = TableRegistry::getTableLocator()->get('Hosts');
 
         if (!$CommandsTable->existsById($commandId)) {
             throw new NotFoundException(__('Invalid command'));
@@ -3145,6 +3145,17 @@ class ServicesController extends AppController {
         if ($serviceId != null) {
             //User passed an serviceId, so we are in a non add mode!
             //Check if the service has defined command arguments
+
+            if (!$ServicesTable->existsById($serviceId)) {
+                throw new NotFoundException(__('Invalid service'));
+            }
+            $service = $ServicesTable->get($serviceId);
+            $host = $HostsTable->getHostByIdForPermissionCheck($service->get('host_id'));
+            if (!$this->allowedByContainerId($host->getContainerIds())) {
+                $this->render403();
+                return;
+            }
+
 
             /** @var ServicecommandargumentvaluesTable $ServicecommandargumentvaluesTable */
             $ServicecommandargumentvaluesTable = TableRegistry::getTableLocator()->get('Servicecommandargumentvalues');
@@ -3233,7 +3244,10 @@ class ServicesController extends AppController {
         $CommandsTable = TableRegistry::getTableLocator()->get('Commands');
         /** @var CommandargumentsTable $CommandargumentsTable */
         $CommandargumentsTable = TableRegistry::getTableLocator()->get('Commandarguments');
-
+        /** @var ServicesTable $ServicesTable */
+        $ServicesTable = TableRegistry::getTableLocator()->get('Services');
+        /** @var HostsTable $HostsTable */
+        $HostsTable = TableRegistry::getTableLocator()->get('Hosts');
 
         if (!$CommandsTable->existsById($commandId)) {
             throw new NotFoundException(__('Invalid command'));
@@ -3244,6 +3258,16 @@ class ServicesController extends AppController {
         if ($serviceId != null) {
             //User passed an serviceId, so we are in a non add mode!
             //Check if the service has defined command arguments for the event handler
+
+            if (!$ServicesTable->existsById($serviceId)) {
+                throw new NotFoundException(__('Invalid service'));
+            }
+            $service = $ServicesTable->get($serviceId);
+            $host = $HostsTable->getHostByIdForPermissionCheck($service->get('host_id'));
+            if (!$this->allowedByContainerId($host->getContainerIds())) {
+                $this->render403();
+                return;
+            }
 
             /** @var ServiceeventcommandargumentvaluesTable $ServiceeventcommandargumentvaluesTable */
             $ServiceeventcommandargumentvaluesTable = TableRegistry::getTableLocator()->get('Serviceeventcommandargumentvalues');
@@ -3294,7 +3318,7 @@ class ServicesController extends AppController {
 
         $selected = $this->request->getQuery('selected');
         $containerId = $this->request->getQuery('containerId');
-        $resolveContainerIds = $this->request->getQuery('resolveContainerIds', false);
+        $resolveContainerIds = $this->request->getQuery('resolveContainerIds', false) === 'true';
 
         if (empty($containerId)) {
             $containerId = $this->MY_RIGHTS;
@@ -3350,8 +3374,8 @@ class ServicesController extends AppController {
 
         $selected = $this->request->getQuery('selected');
         $containerId = $this->request->getQuery('containerId');
-        $resolveContainerIds = $this->request->getQuery('resolveContainerIds', false);
-        $withCheckValues = $this->request->getQuery('withCheckValues', false); // to get check_period, max_check_attempts and retry_interval
+        $resolveContainerIds = $this->request->getQuery('resolveContainerIds', false) === 'true';
+        $withCheckValues = $this->request->getQuery('withCheckValues', false) === 'true'; // to get check_period, max_check_attempts and retry_interval
 
         if (empty($containerId)) {
             $containerId = $this->MY_RIGHTS;
@@ -3450,11 +3474,15 @@ class ServicesController extends AppController {
         if ($this->request->is('post')) {
             // ITC-2124
             $selected = $this->request->getData('selected');
-            $containerId = $this->request->getData('containerId');
+            $containerId = (int)$this->request->getData('containerId');
         } else {
             // Keep the API stable for GET
             $selected = $this->request->getQuery('selected');
-            $containerId = $this->request->getQuery('containerId');
+            $containerId = (int)$this->request->getQuery('containerId');
+        }
+        if (!$this->isReadableContainer($containerId)) {
+            $this->render403();
+            return;
         }
 
         $ServiceFilter = new ServiceFilter($this->request);
@@ -3463,7 +3491,7 @@ class ServicesController extends AppController {
 
         /** @var ContainersTable $ContainersTable */
         $ContainersTable = TableRegistry::getTableLocator()->get('Containers');
-        if ($containerId == ROOT_CONTAINER) {
+        if ($containerId === ROOT_CONTAINER && $this->hasRootPrivileges) {
             //Don't panic! Only root users can edit /root objects ;)
             //So no loss of selected hosts/host templates
             $containerIds = $ContainersTable->resolveChildrenOfContainerIds(ROOT_CONTAINER, true);

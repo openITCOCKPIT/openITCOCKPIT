@@ -1062,6 +1062,12 @@ class UsersController extends AppController {
             //Missing parameter in URL
             $containerId = ROOT_CONTAINER;
         }
+
+        if (!$this->isReadableContainer($containerId)) {
+            $this->render403();
+            return;
+        }
+
         $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerId);
         $users = Api::makeItJavaScriptAble(
             $UsersTable->getUsersByContainerIds($containerIds, 'list')
@@ -1303,9 +1309,9 @@ class UsersController extends AppController {
 
         $containers = $ContainersTable->easyPath(
             $this->MY_RIGHTS,
-            OBJECT_HOST, [],
+            OBJECT_USER, [],
             $this->hasRootPrivileges,
-            [CT_HOSTGROUP]
+            [CT_RESOURCEGROUP]
         );
         $containerIdsWithWritePermissions = array_filter($this->MY_RIGHTS_LEVEL, function ($v, $k) use ($containers) {
             return $v == WRITE_RIGHT && array_key_exists($k, $containers);

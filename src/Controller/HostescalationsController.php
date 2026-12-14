@@ -267,8 +267,14 @@ class HostescalationsController extends AppController {
         /** @var HostsTable $HostsTable */
         $HostsTable = TableRegistry::getTableLocator()->get('Hosts');
 
+        $containerId = (int)$containerId;
+        if (!$this->isReadableContainer($containerId)) {
+            $this->render403();
+            return;
+        }
+
         if (!$ContainersTable->existsById($containerId)) {
-            throw new NotFoundException(__('Invalid hosttemplate'));
+            throw new NotFoundException(__('Invalid container'));
         }
 
         $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerId);
@@ -333,8 +339,13 @@ class HostescalationsController extends AppController {
         if (!$this->isAngularJsRequest()) {
             throw new MethodNotAllowedException();
         }
-        $containerId = $this->request->getQuery('containerId');
+        $containerId = (int)$this->request->getQuery('containerId');
         $hostgroupIds = $this->request->getQuery('hostgroupIds');
+
+        if (!$this->isReadableContainer($containerId)) {
+            $this->render403();
+            return;
+        }
 
         /** @var ContainersTable $ContainersTable */
         $ContainersTable = TableRegistry::getTableLocator()->get('Containers');
@@ -347,7 +358,7 @@ class HostescalationsController extends AppController {
             throw new NotFoundException(__('Invalid container'));
         }
 
-        if ($containerId == ROOT_CONTAINER) {
+        if ($containerId === ROOT_CONTAINER && $this->hasRootPrivileges) {
             //Don't panic! Only root users can edit /root objects ;)
             //So no loss of selected hosts/host templates
             $containerIds = $ContainersTable->resolveChildrenOfContainerIds(ROOT_CONTAINER, true, [
@@ -378,8 +389,13 @@ class HostescalationsController extends AppController {
         if (!$this->isAngularJsRequest()) {
             throw new MethodNotAllowedException();
         }
-        $containerId = $this->request->getQuery('containerId');
+        $containerId = (int)$this->request->getQuery('containerId');
         $hostIds = $this->request->getQuery('hostIds');
+
+        if (!$this->isReadableContainer($containerId)) {
+            $this->render403();
+            return;
+        }
 
         /** @var ContainersTable $ContainersTable */
         $ContainersTable = TableRegistry::getTableLocator()->get('Containers');
@@ -392,7 +408,7 @@ class HostescalationsController extends AppController {
             throw new NotFoundException(__('Invalid container'));
         }
 
-        if ($containerId == ROOT_CONTAINER) {
+        if ($containerId === ROOT_CONTAINER && $this->hasRootPrivileges) {
             //Don't panic! Only root users can edit /root objects ;)
             //So no loss of selected hosts/host templates
             $containerIds = $ContainersTable->resolveChildrenOfContainerIds(ROOT_CONTAINER, true, [

@@ -77,8 +77,8 @@ class EvcContainerPermissions {
 
             if (in_array(ROOT_CONTAINER, $usedEvcContainerIdsGroupByHost[$hostId], true)) {
                 // Remove root container from list
-                foreach($usedEvcContainerIdsGroupByHost[$hostId] as $i => $v){
-                    if($v === ROOT_CONTAINER){
+                foreach ($usedEvcContainerIdsGroupByHost[$hostId] as $i => $v) {
+                    if ($v === ROOT_CONTAINER) {
                         unset($usedEvcContainerIdsGroupByHost[$hostId][$i]);
                     }
                 }
@@ -102,7 +102,7 @@ class EvcContainerPermissions {
 
             $canEdit = !empty(array_intersect($containersToCheck, array_keys($this->MY_RIGHTS_LEVEL)));
             if ($canEdit === false) {
-                //User is not allowd to edit this host.
+                //User is not allowed to edit this host.
                 //So whole EVC is not editable for this user.
                 return false;
             }
@@ -120,8 +120,8 @@ class EvcContainerPermissions {
 
             $canView = !empty(array_intersect($containers, array_keys($this->MY_VIEW_RIGHTS_LEVEL)));
             if ($canView === false) {
-                //User is not allowd to edit this host.
-                //So whole EVC is not editable for this user.
+                //User is not allowed to view this host.
+                //So whole EVC is not viewable for this user.
                 return false;
             }
         }

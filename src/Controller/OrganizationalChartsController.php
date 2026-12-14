@@ -121,6 +121,13 @@ class OrganizationalChartsController extends AppController {
                 }
             }
 
+            $containersToCheck = Hash::extract($data, 'organizational_chart_nodes.{n}.container_id');
+            if (!empty(array_diff($containersToCheck, $this->getWriteContainers()))) {
+                // Maybe we only should check for READ permissions here? Not sure - for now we check for write permissions (better safe than sorry)
+                $this->render403();
+                return;
+            }
+
             /** @var OrganizationalChartsTable $OrganizationalChartsTable */
             $OrganizationalChartsTable = TableRegistry::getTableLocator()->get('OrganizationalCharts');
             /** @var OrganizationalChartConnectionsTable $OrganizationalChartConnectionsTable */

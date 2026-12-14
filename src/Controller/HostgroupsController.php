@@ -785,9 +785,9 @@ class HostgroupsController extends AppController {
                 $hostIds
             ));
 
-            $containerId = $hostgroup['Hostgroup']['container']['parent_id'];
+            $containerId = (int)$hostgroup['Hostgroup']['container']['parent_id'];
 
-            if ($containerId == ROOT_CONTAINER) {
+            if ($containerId === ROOT_CONTAINER && $this->hasRootPrivileges) {
                 //Don't panic! Only root users can edit /root objects ;)
                 //So no loss of selected hosts/host templates
                 $containerIds = $ContainersTable->resolveChildrenOfContainerIds(ROOT_CONTAINER, true, [
@@ -1026,12 +1026,17 @@ class HostgroupsController extends AppController {
 
         if ($this->request->is('post')) {
             // ITC-2124
-            $containerId = $this->request->getData('containerId');
+            $containerId = (int)$this->request->getData('containerId');
             $selected = $this->request->getData('selected');
         } else {
             // Keep the API stable for GET
             $selected = $this->request->getQuery('selected');
-            $containerId = $this->request->getQuery('containerId');
+            $containerId = (int)$this->request->getQuery('containerId');
+        }
+
+        if (!$this->isReadableContainer($containerId)) {
+            $this->render403();
+            return;
         }
 
         $HostFilter = new HostFilter($this->request);
@@ -1041,7 +1046,7 @@ class HostgroupsController extends AppController {
         /** @var HostsTable $HostsTable */
         $HostsTable = TableRegistry::getTableLocator()->get('Hosts');
 
-        if ($containerId == ROOT_CONTAINER) {
+        if ($containerId === ROOT_CONTAINER && $this->hasRootPrivileges) {
             //Don't panic! Only root users can edit /root objects ;)
             //So no loss of selected hosts/host templates
             $containerIds = $ContainersTable->resolveChildrenOfContainerIds(ROOT_CONTAINER, true, [
@@ -1076,9 +1081,14 @@ class HostgroupsController extends AppController {
             throw new MethodNotAllowedException();
         }
 
-        $containerId = $this->request->getQuery('containerId');
+        $containerId = (int)$this->request->getQuery('containerId');
         $selected = $this->request->getQuery('selected');
         $HosttemplateFilter = new HosttemplateFilter($this->request);
+
+        if (!$this->isReadableContainer($containerId)) {
+            $this->render403();
+            return;
+        }
 
         /** @var ContainersTable $ContainersTable */
         $ContainersTable = TableRegistry::getTableLocator()->get('Containers');
@@ -1086,7 +1096,7 @@ class HostgroupsController extends AppController {
         $HosttemplatesTable = TableRegistry::getTableLocator()->get('Hosttemplates');
 
         $containerIds = [ROOT_CONTAINER, $containerId];
-        if ($containerId == ROOT_CONTAINER) {
+        if ($containerId === ROOT_CONTAINER && $this->hasRootPrivileges) {
             //Don't panic! Only root users can edit /root objects ;)
             $containerIds = $ContainersTable->resolveChildrenOfContainerIds(ROOT_CONTAINER, true);
         }
@@ -1133,6 +1143,11 @@ class HostgroupsController extends AppController {
 
         $selected = $this->request->getQuery('selected');
         $containerId = (int)$this->request->getQuery('containerId');
+
+        if (!$this->isReadableContainer($containerId)) {
+            $this->render403();
+            return;
+        }
 
         /** @var ContainersTable $ContainersTable */
         $ContainersTable = TableRegistry::getTableLocator()->get('Containers');
@@ -1182,43 +1197,37 @@ class HostgroupsController extends AppController {
             throw new MethodNotAllowedException();
         }
 
-        $containerId = $this->request->getQuery('containerId');
+        $containerId = (int)$this->request->getQuery('containerId');
         $HostgroupFilter = new HostgroupFilter($this->request);
-        $resolveContainerIds = $this->request->getQuery('resolveContainerIds', false);
+        $resolveContainerIds = $this->request->getQuery('resolveContainerIds', false) === 'true';
 
+        if (!$this->isReadableContainer($containerId)) {
+            $this->render403();
+            return;
+        }
 
         /** @var ContainersTable $ContainersTable */
         $ContainersTable = TableRegistry::getTableLocator()->get('Containers');
         /** @var HostgroupsTable $HostgroupsTable */
         $HostgroupsTable = TableRegistry::getTableLocator()->get('Hostgroups');
 
-        if ($containerId == ROOT_CONTAINER) {
-            $containerIds = $ContainersTable->resolveChildrenOfContainerIds(ROOT_CONTAINER, true, [
+        if (!$ContainersTable->existsById($containerId)) {
+            throw new NotFoundException(__('Invalid container'));
+        }
+
+        $containerIds = [ROOT_CONTAINER, $containerId];
+        if ($resolveContainerIds) {
+            $resolveRoot = ($containerId === ROOT_CONTAINER && $this->hasRootPrivileges);
+            $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerId, $resolveRoot, [
                 CT_GLOBAL,
                 CT_TENANT,
                 CT_LOCATION,
                 CT_NODE
             ]);
-        } else {
-            if ($resolveContainerIds) {
-                $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerId, true, [
-                    CT_GLOBAL,
-                    CT_TENANT,
-                    CT_LOCATION,
-                    CT_NODE
-                ]);
-                $containerIds = array_merge($containerIds, [ROOT_CONTAINER, $containerId]);
-            } else {
-                $containerIds = $ContainersTable->resolveChildrenOfContainerIds($containerId, false, [
-                    CT_GLOBAL,
-                    CT_TENANT,
-                    CT_LOCATION,
-                    CT_NODE
-                ]);
-            }
+            $containerIds = array_merge($containerIds, [ROOT_CONTAINER, $containerId]);
         }
-        $containerIds = array_unique($containerIds);
 
+        $containerIds = array_unique($containerIds);
         $HostgroupCondition = new HostgroupConditions($HostgroupFilter->indexFilter());
         $HostgroupCondition->setContainerIds($containerIds);
 

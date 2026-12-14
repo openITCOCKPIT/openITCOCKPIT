@@ -296,7 +296,12 @@ class CalendarsController extends AppController {
         /** @var CalendarsTable $CalendarsTable */
         $CalendarsTable = TableRegistry::getTableLocator()->get('Calendars');
 
-        $containerId = $this->request->getQuery('containerId');
+        $containerId = (int)$this->request->getQuery('containerId');
+
+        if (!$this->isReadableContainer($containerId)) {
+            $this->render403();
+            return;
+        }
 
         $calendars = Api::makeItJavaScriptAble(
             $CalendarsTable->getCalendarsByContainerIds($containerId, 'list')

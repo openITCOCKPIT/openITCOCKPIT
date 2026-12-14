@@ -66,9 +66,9 @@ class BrowsersController extends AppController {
         /** @var TenantsTable $TenantsTable */
         $TenantsTable = TableRegistry::getTableLocator()->get('Tenants');
 
-        $MY_RIGHTS = [];
-        if ($this->hasRootPrivileges === false) {
-            $MY_RIGHTS = $this->MY_RIGHTS;
+        $MY_RIGHTS = $this->MY_RIGHTS;
+        if ($this->hasRootPrivileges === true) {
+            $MY_RIGHTS = [];
         }
 
         /** @var OrganizationalChartsTable $OrganizationalChartsTable */

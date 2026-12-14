@@ -253,14 +253,8 @@ class EventlogsController extends AppController {
     }
 
     /**
-     * ITC-3897: No type selected means all known event types
-     *
-     * @return string[]
-     */
-    /**
      * ITC-3897
-     * Requested event types: types[] plus all types of categories[] (a whole category is sent as category
-     * to keep the URL short). Unknown types and categories are ignored.
+     * Requested event types (types[]). Unknown types are ignored.
      * Nothing requested = all event types.
      *
      * @return string[]
@@ -270,19 +264,12 @@ class EventlogsController extends AppController {
         if (!is_array($logTypes)) {
             $logTypes = [$logTypes];
         }
-        $categories = $this->request->getQuery('categories', []);
-        if (!is_array($categories)) {
-            $categories = [$categories];
-        }
 
-        if (empty($logTypes) && empty($categories)) {
+        if (empty($logTypes)) {
             return EventlogTypes::getTypes();
         }
 
-        $logTypes = array_merge(
-            array_values(array_filter(array_map('strval', $logTypes), [EventlogTypes::class, 'exists'])),
-            EventlogTypes::getTypesByCategories(array_map('strval', $categories))
-        );
+        $logTypes = array_filter(array_map('strval', $logTypes), [EventlogTypes::class, 'exists']);
 
         return array_values(array_unique($logTypes));
     }

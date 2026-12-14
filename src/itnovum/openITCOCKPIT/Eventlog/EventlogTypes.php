@@ -445,22 +445,6 @@ class EventlogTypes {
         return $objectTypes;
     }
 
-    /**
-     * All types of the given categories. Unknown categories are ignored.
-     *
-     * @param string[] $categories
-     * @return string[]
-     */
-    public static function getTypesByCategories(array $categories): array {
-        $types = [];
-        foreach (self::getCategories() as $type => $category) {
-            if (in_array($category, $categories, true)) {
-                $types[] = $type;
-            }
-        }
-        return $types;
-    }
-
     public static function exists(string $type): bool {
         return isset(self::getDefinitions()[$type]);
     }

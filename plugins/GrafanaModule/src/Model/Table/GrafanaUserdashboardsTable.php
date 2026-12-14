@@ -33,6 +33,7 @@ declare(strict_types=1);
 
 namespace GrafanaModule\Model\Table;
 
+use App\itnovum\openITCOCKPIT\Grafana\GrafanaTooltip;
 use App\Lib\Traits\PaginationAndScrollIndexTrait;
 use Cake\Core\Plugin;
 use Cake\Datasource\EntityInterface;
@@ -133,6 +134,11 @@ class GrafanaUserdashboardsTable extends Table {
             ->scalar('range')
             ->maxLength('range', 255)
             ->notEmptyString('range');
+
+        $validator
+            ->scalar('tooltip')
+            ->integer('tooltip')
+            ->inList('tooltip', GrafanaTooltip::ALL, __('Invalid tooltip value'));
 
         //$validator
         //    ->integer('configuration_id')

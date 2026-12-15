@@ -11,6 +11,10 @@ and [Prometheus](https://prometheus.io/)
 [![Build Status Stable](https://drone.openitcockpit.io/buildStatus/icon?job=openitcockpit-packages%2Fstable&subject=stable)](https://drone.openitcockpit.io/buildStatus/icon?job=openitcockpit-packages%2Fstable&subject=stable)
 [![Build Status Nightly](https://drone.openitcockpit.io/buildStatus/icon?job=openitcockpit-packages%2Fnightly&subject=nightly)](https://drone.openitcockpit.io/buildStatus/icon?job=openitcockpit-packages%2Fnightly&subject=nightly)
 
+<p align="center">
+  <a href="https://trendshift.io/repositories/133084?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-133084" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/133084/daily?language=PHP" alt="openITCOCKPIT%2FopenITCOCKPIT | Trendshift" width="250" height="55"/></a>
+</p>
+
 # What is openITCOCKPIT?
 
 openITCOCKPIT is an Open Source system monitoring tool built for different monitoring engines like Nagios, Naemon and

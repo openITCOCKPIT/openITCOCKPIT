@@ -265,6 +265,11 @@ class EventlogsTable extends Table {
      * @return bool
      */
     public function recordExists(string $modelName, $objectId) {
+        if ($modelName === 'System') {
+            // Instance wide commands have no object
+            return true;
+        }
+
         $tableName = Inflector::pluralize($modelName);
 
         /** @var Table $Table */

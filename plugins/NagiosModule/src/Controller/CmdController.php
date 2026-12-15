@@ -117,6 +117,11 @@ class CmdController extends AppController {
             }
         }
 
+        // ITC-3897: Log the command with the authenticated user in the event log.
+        // Before sending, because the logger reads the current status (e.g. the acknowledgement or downtime to delete).
+        $Eventlogger = new ExternalCommandEventlogger($this->getUser(), 'nagios_module/cmd/submit');
+        $Eventlogger->logSubmitCommand($command, $args);
+
         // Command is now ready to submit to sudo_server
         // Auto-Lookup if Master System or SAT system (satelliteId=null)
         $GearmanClient = new Gearman();
@@ -162,14 +167,23 @@ class CmdController extends AppController {
         //if true there is some stuff in there which should not (eg. single command instead of a bulk command)
         $nonNumericArray = false;
         $argsForResponse = [];
-        foreach ($data as $key => $value) {
+        $Eventlogger = new ExternalCommandEventlogger($this->getUser(), 'nagios_module/cmd/submit_bulk');
 
-            if (!isset($externalCommand[$value['command']])) {
-                throw new NotFoundException('Command not found');
+        // Check the format before anything is sent: a numbered list of commands, e.g. 0[command]=...&0[hostUuid]=...
+        foreach ($data as $key => $value) {
+            if (!is_numeric($key) || !is_array($value) || !isset($value['command']) || !is_string($value['command'])) {
+                throw new BadRequestException('Invalid format. Expected a numbered list of commands, e.g. 0[command]=SCHEDULE_FORCED_HOST_CHECK&0[hostUuid]=<uuid>. For a single command use /nagios_module/cmd/submit');
             }
+        }
+
+        foreach ($data as $key => $value) {
 
             if (!isset($value['command'])) {
                 throw new BadRequestException();
+            }
+
+            if (!isset($externalCommand[$value['command']])) {
+                throw new NotFoundException('Command not found');
             }
 
             if ($value['command'] === 'ACKNOWLEDGE_OTRS_HOST_SVC_PROBLEM') {
@@ -185,6 +199,11 @@ class CmdController extends AppController {
             unset($value['command']);
 
             $args = Hash::merge($externalCommand[$command], $value);
+
+            // ITC-3897: Log the command with the authenticated user in the event log.
+            // Before sending, because the logger reads the current status (e.g. the acknowledgement or downtime to delete).
+            $Eventlogger->logSubmitCommand($command, $args);
+
             // Command is now ready to submit to sudo_server
             // Auto-Lookup if Master System or SAT system (satelliteId=null)
             $GearmanClient = new Gearman();
@@ -228,7 +247,7 @@ class CmdController extends AppController {
             throw new BadRequestException();
         }
         $externalNaemonCommands = new ExternalCommands();
-        $Eventlogger = new ExternalCommandEventlogger($this->getUser(), 'submit_bulk_naemon');
+        $Eventlogger = new ExternalCommandEventlogger($this->getUser(), 'nagios_module/cmd/submit_bulk_naemon');
         foreach ($data as $value) {
             switch ($value['command']) {
                 case 'rescheduleHost':
@@ -361,41 +380,43 @@ class CmdController extends AppController {
 
         $args = Hash::merge($defaults, $args);
 
-        $GearmanClient = new Gearman();
-
-        // Auto-Lookup if Master System or SAT system (satelliteId=null)
-
         //If serviceUUID isn't set it's an ACK for Hosts
         if (!isset($args['serviceUuid']) || $args['serviceUuid'] === '') {
-            $GearmanClient->sendBackground('cmd_external_command', [
-                'command'     => 'ACKNOWLEDGE_HOST_PROBLEM',
-                'parameters'  => [
-                    'hostUuid'   => $args['hostUuid'],
-                    'sticky'     => $args['sticky'],
-                    'notify'     => $args['notify'],
-                    'persistent' => $args['persistent'],
-                    'author'     => $args['author'],
-                    'comment'    => $args['comment'],
-                    //'com_data'   => $args['com_data'],
-                ],
-                'satelliteId' => null
-            ]);
+            $naemonCommand = 'ACKNOWLEDGE_HOST_PROBLEM';
+            $parameters = [
+                'hostUuid'   => $args['hostUuid'],
+                'sticky'     => $args['sticky'],
+                'notify'     => $args['notify'],
+                'persistent' => $args['persistent'],
+                'author'     => $args['author'],
+                'comment'    => $args['comment'],
+                //'com_data'   => $args['com_data'],
+            ];
         } else {
-            $GearmanClient->sendBackground('cmd_external_command', [
-                'command'     => 'ACKNOWLEDGE_SVC_PROBLEM',
-                'parameters'  => [
-                    'hostUuid'    => $args['hostUuid'],
-                    'serviceUuid' => $args['serviceUuid'],
-                    'sticky'      => $args['sticky'],
-                    'notify'      => $args['notify'],
-                    'persistent'  => $args['persistent'],
-                    'author'      => $args['author'],
-                    'comment'     => $args['comment'],
-                    //'com_data'    => $args['com_data']
-                ],
-                'satelliteId' => null
-            ]);
+            $naemonCommand = 'ACKNOWLEDGE_SVC_PROBLEM';
+            $parameters = [
+                'hostUuid'    => $args['hostUuid'],
+                'serviceUuid' => $args['serviceUuid'],
+                'sticky'      => $args['sticky'],
+                'notify'      => $args['notify'],
+                'persistent'  => $args['persistent'],
+                'author'      => $args['author'],
+                'comment'     => $args['comment'],
+                //'com_data'    => $args['com_data']
+            ];
         }
+
+        // ITC-3897: Log the acknowledgement with the authenticated user in the event log
+        $Eventlogger = new ExternalCommandEventlogger($this->getUser(), 'nagios_module/cmd/ack');
+        $Eventlogger->logSubmitCommand($naemonCommand, $parameters);
+
+        // Auto-Lookup if Master System or SAT system (satelliteId=null)
+        $GearmanClient = new Gearman();
+        $GearmanClient->sendBackground('cmd_external_command', [
+            'command'     => $naemonCommand,
+            'parameters'  => $parameters,
+            'satelliteId' => null
+        ]);
 
         $this->set('message', __('Command added successfully to queue'));
         $this->set('command', $command);

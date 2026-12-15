@@ -84,6 +84,18 @@ class EventlogTypes {
     public const SERVICE_RESCHEDULE = 'service_reschedule';
     public const HOST_PASSIVE_RESULT = 'host_passive_result';
     public const SERVICE_PASSIVE_RESULT = 'service_passive_result';
+    public const HOST_ACTIVE_CHECKS_ENABLE = 'host_active_checks_enable';
+    public const HOST_ACTIVE_CHECKS_DISABLE = 'host_active_checks_disable';
+    public const SERVICE_ACTIVE_CHECKS_ENABLE = 'service_active_checks_enable';
+    public const SERVICE_ACTIVE_CHECKS_DISABLE = 'service_active_checks_disable';
+
+    // Category: system (instance wide commands, model = System)
+    public const SYSTEM_NOTIFICATIONS_ENABLE = 'system_notifications_enable';
+    public const SYSTEM_NOTIFICATIONS_DISABLE = 'system_notifications_disable';
+    public const SYSTEM_FLAPDETECTION_ENABLE = 'system_flapdetection_enable';
+    public const SYSTEM_FLAPDETECTION_DISABLE = 'system_flapdetection_disable';
+    public const SYSTEM_FRESHNESS_CHECKS_ENABLE = 'system_freshness_checks_enable';
+    public const SYSTEM_FRESHNESS_CHECKS_DISABLE = 'system_freshness_checks_disable';
 
     public const CATEGORY_USER = 'user';
     public const CATEGORY_DOWNTIME = 'downtime';
@@ -363,6 +375,76 @@ class EventlogTypes {
                 'iconPdf'     => 'fa fa-adjust',
                 'className'   => 'text-danger'
             ],
+            self::HOST_ACTIVE_CHECKS_ENABLE => [
+                'translation' => __('Host active checks enabled'),
+                'category'    => self::CATEGORY_CHECK,
+                'icon'        => ['fas', 'stethoscope'],
+                'iconPdf'     => 'fa fa-stethoscope',
+                'className'   => 'text-primary'
+            ],
+            self::HOST_ACTIVE_CHECKS_DISABLE => [
+                'translation' => __('Host active checks disabled'),
+                'category'    => self::CATEGORY_CHECK,
+                'icon'        => ['fas', 'stethoscope'],
+                'iconPdf'     => 'fa fa-stethoscope',
+                'className'   => 'text-danger'
+            ],
+            self::SERVICE_ACTIVE_CHECKS_ENABLE => [
+                'translation' => __('Service active checks enabled'),
+                'category'    => self::CATEGORY_CHECK,
+                'icon'        => ['fas', 'stethoscope'],
+                'iconPdf'     => 'fa fa-stethoscope',
+                'className'   => 'text-primary'
+            ],
+            self::SERVICE_ACTIVE_CHECKS_DISABLE => [
+                'translation' => __('Service active checks disabled'),
+                'category'    => self::CATEGORY_CHECK,
+                'icon'        => ['fas', 'stethoscope'],
+                'iconPdf'     => 'fa fa-stethoscope',
+                'className'   => 'text-danger'
+            ],
+            self::SYSTEM_NOTIFICATIONS_ENABLE => [
+                'translation' => __('Notifications enabled globally'),
+                'category'    => self::CATEGORY_SYSTEM,
+                'icon'        => ['fas', 'envelope'],
+                'iconPdf'     => 'fa fa-envelope',
+                'className'   => 'text-primary'
+            ],
+            self::SYSTEM_NOTIFICATIONS_DISABLE => [
+                'translation' => __('Notifications disabled globally'),
+                'category'    => self::CATEGORY_SYSTEM,
+                'icon'        => ['fas', 'envelope'],
+                'iconPdf'     => 'fa fa-envelope',
+                'className'   => 'text-danger'
+            ],
+            self::SYSTEM_FLAPDETECTION_ENABLE => [
+                'translation' => __('Flap detection enabled globally'),
+                'category'    => self::CATEGORY_SYSTEM,
+                'icon'        => ['fas', 'adjust'],
+                'iconPdf'     => 'fa fa-adjust',
+                'className'   => 'text-primary'
+            ],
+            self::SYSTEM_FLAPDETECTION_DISABLE => [
+                'translation' => __('Flap detection disabled globally'),
+                'category'    => self::CATEGORY_SYSTEM,
+                'icon'        => ['fas', 'adjust'],
+                'iconPdf'     => 'fa fa-adjust',
+                'className'   => 'text-danger'
+            ],
+            self::SYSTEM_FRESHNESS_CHECKS_ENABLE => [
+                'translation' => __('Service freshness checks enabled globally'),
+                'category'    => self::CATEGORY_SYSTEM,
+                'icon'        => ['fas', 'clock'],
+                'iconPdf'     => 'fa fa-clock',
+                'className'   => 'text-primary'
+            ],
+            self::SYSTEM_FRESHNESS_CHECKS_DISABLE => [
+                'translation' => __('Service freshness checks disabled globally'),
+                'category'    => self::CATEGORY_SYSTEM,
+                'icon'        => ['fas', 'clock'],
+                'iconPdf'     => 'fa fa-clock',
+                'className'   => 'text-danger'
+            ],
         ];
     }
 
@@ -442,6 +524,7 @@ class EventlogTypes {
             $objectTypes['Satellite'] = __('Satellite');
         }
         $objectTypes['User'] = __('User');
+        $objectTypes['System'] = __('System');
         return $objectTypes;
     }
 

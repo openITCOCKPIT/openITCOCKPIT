@@ -38,8 +38,7 @@ use Cake\Core\Plugin;
 use Cake\Log\Log;
 use Cake\ORM\TableRegistry;
 use itnovum\openITCOCKPIT\Core\DbBackend;
-use itnovum\openITCOCKPIT\Core\HoststatusFields;
-use itnovum\openITCOCKPIT\Core\ServicestatusFields;
+use itnovum\openITCOCKPIT\Core\Views\Downtime;
 
 /**
  * ITC-3897
@@ -69,7 +68,7 @@ class ExternalCommandEventlogger {
     private ?string $userEmail;
 
     /**
-     * @var string Where the command came from, e.g. submit_bulk_naemon
+     * @var string Where the command came from, e.g. nagios_module/cmd/submit_bulk_naemon
      */
     private string $source;
 
@@ -233,18 +232,238 @@ class ExternalCommandEventlogger {
     }
 
     /**
+     * Logs a raw Naemon command of NagiosModule/CmdController::submit() (API).
+     * Must be called before the command is sent, because the acknowledgement or downtime to delete
+     * is read from the current status.
+     * Instance wide commands (e.g. ENABLE/DISABLE_NOTIFICATIONS) are logged with model System in the root container.
+     * Commands without an event type are ignored.
+     *
+     * Commands for the services of a host only (SCHEDULE_HOST_SVC_DOWNTIME, ENABLE/DISABLE_HOST_SVC_NOTIFICATIONS,
+     * SCHEDULE_FORCED_HOST_SVC_CHECKS) are logged as host event with include_services = true and the raw command
+     * in data.command.
+     *
+     * @param string $command Naemon command, e.g. SCHEDULE_HOST_DOWNTIME
+     * @param array $args Parameters of the command (host and service names already resolved to UUIDs)
+     * @return bool
+     */
+    public function logSubmitCommand(string $command, array $args): bool {
+        try {
+            $hostUuid = (string)($args['hostUuid'] ?? '');
+            $serviceUuid = (string)($args['serviceUuid'] ?? '');
+
+            switch ($command) {
+                case 'ACKNOWLEDGE_HOST_PROBLEM':
+                    return $this->logHostAckCreate(
+                        $hostUuid,
+                        'hostOnly',
+                        (string)($args['comment'] ?? ''),
+                        (string)($args['author'] ?? ''),
+                        (int)($args['sticky'] ?? 0) === 2, // Naemon: 2 = sticky
+                        (int)($args['notify'] ?? 1) > 0
+                    );
+
+                case 'ACKNOWLEDGE_SVC_PROBLEM':
+                    return $this->logServiceAckCreate(
+                        $hostUuid,
+                        $serviceUuid,
+                        (string)($args['comment'] ?? ''),
+                        (string)($args['author'] ?? ''),
+                        (int)($args['sticky'] ?? 0) === 2, // Naemon: 2 = sticky
+                        (int)($args['notify'] ?? 1) > 0
+                    );
+
+                case 'REMOVE_HOST_ACKNOWLEDGEMENT':
+                    $acknowledgement = [];
+                    $AcknowledgementHost = (new DbBackend())->getAcknowledgementHostsTable()->byHostUuid($hostUuid);
+                    if (!empty($AcknowledgementHost)) {
+                        $acknowledgement = $AcknowledgementHost->toArray();
+                    }
+                    return $this->logHostAckDelete($hostUuid, $acknowledgement);
+
+                case 'REMOVE_SVC_ACKNOWLEDGEMENT':
+                    $acknowledgement = [];
+                    $AcknowledgementService = (new DbBackend())->getAcknowledgementServicesTable()->byServiceUuid($serviceUuid);
+                    if (!empty($AcknowledgementService)) {
+                        $acknowledgement = $AcknowledgementService->toArray();
+                    }
+                    return $this->logServiceAckDelete($hostUuid, $serviceUuid, $acknowledgement);
+
+                case 'SCHEDULE_HOST_DOWNTIME':
+                case 'SCHEDULE_HOST_SVC_DOWNTIME':
+                case 'SCHEDULE_AND_PROPAGATE_TRIGGERED_HOST_DOWNTIME':
+                case 'SCHEDULE_AND_PROPAGATE_HOST_DOWNTIME':
+                    $downtimetypes = [
+                        'SCHEDULE_HOST_DOWNTIME'                         => 0,
+                        'SCHEDULE_HOST_SVC_DOWNTIME'                     => 1,
+                        'SCHEDULE_AND_PROPAGATE_TRIGGERED_HOST_DOWNTIME' => 2,
+                        'SCHEDULE_AND_PROPAGATE_HOST_DOWNTIME'           => 3,
+                    ];
+                    return $this->logHostDowntimeCreate(
+                        $hostUuid,
+                        (int)($args['start_time'] ?? 0),
+                        (int)($args['end_time'] ?? 0),
+                        $downtimetypes[$command],
+                        (string)($args['comment'] ?? ''),
+                        (string)($args['author'] ?? ''),
+                        $command
+                    );
+
+                case 'SCHEDULE_SVC_DOWNTIME':
+                    return $this->logServiceDowntimeCreate(
+                        $hostUuid,
+                        $serviceUuid,
+                        (int)($args['start_time'] ?? 0),
+                        (int)($args['end_time'] ?? 0),
+                        (string)($args['comment'] ?? ''),
+                        (string)($args['author'] ?? '')
+                    );
+
+                case 'DEL_HOST_DOWNTIME':
+                    // Only the internal downtime id is passed, the host is taken from the downtime history
+                    $DbBackend = new DbBackend();
+                    $downtime = $DbBackend->getDowntimehistoryHostsTable()->getHostUuidWithDowntimeByInternalDowntimeId($args['downtime_id'] ?? 0);
+                    if (empty($downtime)) {
+                        return false;
+                    }
+                    $Downtime = new Downtime($downtime['DowntimeHosts']);
+                    $includeServices = (int)($args['include_services'] ?? 1) === 1;
+                    $deletedServiceDowntimes = 0;
+                    if ($includeServices) {
+                        /** @var HostsTable $HostsTable */
+                        $HostsTable = TableRegistry::getTableLocator()->get('Hosts');
+                        $host = $HostsTable->getHostByUuid($downtime['Hosts']['uuid']);
+                        $deletedServiceDowntimes = count($DbBackend->getDowntimehistoryServicesTable()->getServiceDowntimesByHostAndDowntime(
+                            $host->get('id'),
+                            $Downtime
+                        ));
+                    }
+                    return $this->logHostDowntimeDelete(
+                        (string)$downtime['Hosts']['uuid'],
+                        $Downtime->toArray(),
+                        $includeServices,
+                        $deletedServiceDowntimes
+                    );
+
+                case 'DEL_SVC_DOWNTIME':
+                    $downtime = (new DbBackend())->getDowntimehistoryServicesTable()->getHostAndServiceUuidWithDowntimeByInternalDowntimeId($args['downtime_id'] ?? 0);
+                    if (empty($downtime)) {
+                        return false;
+                    }
+                    return $this->logServiceDowntimeDelete(
+                        (string)$downtime['Hosts']['uuid'],
+                        (string)$downtime['Services']['uuid'],
+                        (new Downtime($downtime['DowntimeServices']))->toArray()
+                    );
+
+                case 'ENABLE_HOST_NOTIFICATIONS':
+                case 'DISABLE_HOST_NOTIFICATIONS':
+                    return $this->logHostNotifications($command === 'ENABLE_HOST_NOTIFICATIONS', $hostUuid, 'hostOnly');
+
+                case 'ENABLE_HOST_SVC_NOTIFICATIONS':
+                case 'DISABLE_HOST_SVC_NOTIFICATIONS':
+                    return $this->logHostNotifications($command === 'ENABLE_HOST_SVC_NOTIFICATIONS', $hostUuid, 'hostAndServices', $command);
+
+                case 'ENABLE_SVC_NOTIFICATIONS':
+                case 'DISABLE_SVC_NOTIFICATIONS':
+                    return $this->logServiceNotifications($command === 'ENABLE_SVC_NOTIFICATIONS', $hostUuid, $serviceUuid);
+
+                case 'ENABLE_HOST_FLAP_DETECTION':
+                case 'DISABLE_HOST_FLAP_DETECTION':
+                    return $this->logHostFlapDetection($command === 'ENABLE_HOST_FLAP_DETECTION', $hostUuid);
+
+                case 'ENABLE_SVC_FLAP_DETECTION':
+                case 'DISABLE_SVC_FLAP_DETECTION':
+                    return $this->logServiceFlapDetection($command === 'ENABLE_SVC_FLAP_DETECTION', $hostUuid, $serviceUuid);
+
+                case 'PROCESS_HOST_CHECK_RESULT':
+                    return $this->logHostPassiveResult(
+                        $hostUuid,
+                        (int)($args['status_code'] ?? 2),
+                        (string)($args['plugin_output'] ?? ''),
+                        false,
+                        1
+                    );
+
+                case 'PROCESS_SERVICE_CHECK_RESULT':
+                    return $this->logServicePassiveResult(
+                        $hostUuid,
+                        $serviceUuid,
+                        (int)($args['status_code'] ?? 3),
+                        (string)($args['plugin_output'] ?? ''),
+                        false,
+                        1
+                    );
+
+                case 'ENABLE_HOST_CHECK':
+                case 'DISABLE_HOST_CHECK':
+                    return $this->logHostActiveChecks($command === 'ENABLE_HOST_CHECK', $hostUuid);
+
+                case 'ENABLE_SVC_CHECK':
+                case 'DISABLE_SVC_CHECK':
+                    return $this->logServiceActiveChecks($command === 'ENABLE_SVC_CHECK', $hostUuid, $serviceUuid);
+
+                case 'ENABLE_NOTIFICATIONS':
+                    return $this->logSystemCommand(EventlogTypes::SYSTEM_NOTIFICATIONS_ENABLE, $command);
+                case 'DISABLE_NOTIFICATIONS':
+                    return $this->logSystemCommand(EventlogTypes::SYSTEM_NOTIFICATIONS_DISABLE, $command);
+                case 'ENABLE_FLAP_DETECTION':
+                    return $this->logSystemCommand(EventlogTypes::SYSTEM_FLAPDETECTION_ENABLE, $command);
+                case 'DISABLE_FLAP_DETECTION':
+                    return $this->logSystemCommand(EventlogTypes::SYSTEM_FLAPDETECTION_DISABLE, $command);
+                case 'ENABLE_SERVICE_FRESHNESS_CHECKS':
+                    return $this->logSystemCommand(EventlogTypes::SYSTEM_FRESHNESS_CHECKS_ENABLE, $command);
+                case 'DISABLE_SERVICE_FRESHNESS_CHECKS':
+                    return $this->logSystemCommand(EventlogTypes::SYSTEM_FRESHNESS_CHECKS_DISABLE, $command);
+
+                case 'SCHEDULE_FORCED_HOST_CHECK':
+                    return $this->logHostReschedule($hostUuid, 'hostOnly');
+
+                case 'SCHEDULE_FORCED_HOST_SVC_CHECKS':
+                    return $this->logHostReschedule($hostUuid, 'hostAndServices', $command);
+
+                case 'SCHEDULE_FORCED_SVC_CHECK':
+                    return $this->logServiceReschedule($hostUuid, $serviceUuid);
+
+                case 'SEND_CUSTOM_HOST_NOTIFICATION':
+                    return $this->logHostCustomNotification(
+                        $hostUuid,
+                        (int)($args['options'] ?? 0),
+                        (string)($args['comment'] ?? ''),
+                        (string)($args['author'] ?? '')
+                    );
+
+                case 'SEND_CUSTOM_SVC_NOTIFICATION':
+                    return $this->logServiceCustomNotification(
+                        $hostUuid,
+                        $serviceUuid,
+                        (int)($args['options'] ?? 0),
+                        (string)($args['comment'] ?? ''),
+                        (string)($args['author'] ?? '')
+                    );
+
+                default:
+                    return false;
+            }
+        } catch (\Throwable $e) {
+            Log::error(sprintf('ExternalCommandEventlogger: Could not log %s: %s', $command, $e->getMessage()));
+            return false;
+        }
+    }
+
+    /**
      * @param string $hostUuid
      * @param int $start
      * @param int $end
      * @param int $downtimetype 0 = host only, 1 = host incl. services, 2 = triggered, 3 = non triggered
      * @param string $comment
      * @param string $authorInput Free text "author" from the request
+     * @param string|null $command Naemon command if it differs from the default of the downtime type (API)
      * @return bool
      */
-    public function logHostDowntimeCreate(string $hostUuid, int $start, int $end, int $downtimetype, string $comment, string $authorInput): bool {
+    public function logHostDowntimeCreate(string $hostUuid, int $start, int $end, int $downtimetype, string $comment, string $authorInput, ?string $command = null): bool {
         try {
             return $this->saveHostEvent(EventlogTypes::HOST_DOWNTIME_CREATE, $hostUuid, [
-                'command'          => self::HOST_DOWNTIME_COMMANDS[$downtimetype] ?? self::HOST_DOWNTIME_COMMANDS[0],
+                'command'          => $command ?? self::HOST_DOWNTIME_COMMANDS[$downtimetype] ?? self::HOST_DOWNTIME_COMMANDS[0],
                 'author_input'     => $authorInput,
                 'comment'          => $comment,
                 'start'            => $start,
@@ -287,9 +506,6 @@ class ExternalCommandEventlogger {
      * With $ackType "hostAndServices" openITCOCKPIT also acknowledges all services of the host that are not Ok.
      * These service acknowledgements are not logged one by one, see data.include_services.
      *
-     * Naemon silently ignores the acknowledgement if the host is Up, there is no feedback to openITCOCKPIT.
-     * Therefore the current host state is stored as data.host_state (null if unknown).
-     *
      * @param string $hostUuid
      * @param string $ackType hostOnly or hostAndServices
      * @param string $comment
@@ -307,7 +523,6 @@ class ExternalCommandEventlogger {
                 'sticky'           => $sticky,
                 'notify'           => $notify,
                 'include_services' => $ackType === 'hostAndServices',
-                'host_state'       => $this->getCurrentHostState($hostUuid),
             ]);
         } catch (\Throwable $e) {
             Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for host %s: %s', EventlogTypes::HOST_ACK_CREATE, $hostUuid, $e->getMessage()));
@@ -317,9 +532,6 @@ class ExternalCommandEventlogger {
 
     /**
      * Logs the acknowledgement of a service problem (ExternalCommands::setServiceAck()).
-     *
-     * Naemon silently ignores the acknowledgement if the service is Ok, there is no feedback to openITCOCKPIT.
-     * Therefore the current service state is stored as data.service_state (null if unknown).
      *
      * @param string $hostUuid
      * @param string $serviceUuid
@@ -332,12 +544,11 @@ class ExternalCommandEventlogger {
     public function logServiceAckCreate(string $hostUuid, string $serviceUuid, string $comment, string $authorInput, bool $sticky, bool $notify): bool {
         try {
             return $this->saveServiceEvent(EventlogTypes::SERVICE_ACK_CREATE, $hostUuid, $serviceUuid, [
-                'command'       => 'ACKNOWLEDGE_SVC_PROBLEM',
-                'author_input'  => $authorInput,
-                'comment'       => $comment,
-                'sticky'        => $sticky,
-                'notify'        => $notify,
-                'service_state' => $this->getCurrentServiceState($serviceUuid),
+                'command'      => 'ACKNOWLEDGE_SVC_PROBLEM',
+                'author_input' => $authorInput,
+                'comment'      => $comment,
+                'sticky'       => $sticky,
+                'notify'       => $notify,
             ]);
         } catch (\Throwable $e) {
             Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for service %s: %s', EventlogTypes::SERVICE_ACK_CREATE, $serviceUuid, $e->getMessage()));
@@ -351,21 +562,18 @@ class ExternalCommandEventlogger {
      * With $type "hostAndServices" also the notifications of all services of the host get enabled/disabled
      * (ENABLE/DISABLE_HOST_SVC_NOTIFICATIONS, resolved by Naemon). This is stored as data.include_services.
      *
-     * data.notifications_enabled_before is the host's notification state when the command was sent (null if unknown).
-     * If it already matches, the command does not change anything for the host.
-     *
      * @param bool $enable
      * @param string $hostUuid
      * @param string $type hostOnly or hostAndServices
+     * @param string|null $command Naemon command if it differs from the default (API)
      * @return bool
      */
-    public function logHostNotifications(bool $enable, string $hostUuid, string $type): bool {
+    public function logHostNotifications(bool $enable, string $hostUuid, string $type, ?string $command = null): bool {
         $eventType = $enable ? EventlogTypes::HOST_NOTIFICATIONS_ENABLE : EventlogTypes::HOST_NOTIFICATIONS_DISABLE;
         try {
             return $this->saveHostEvent($eventType, $hostUuid, [
-                'command'                      => $enable ? 'ENABLE_HOST_NOTIFICATIONS' : 'DISABLE_HOST_NOTIFICATIONS',
-                'include_services'             => $type === 'hostAndServices',
-                'notifications_enabled_before' => $this->getHostNotificationsEnabled($hostUuid),
+                'command'          => $command ?? ($enable ? 'ENABLE_HOST_NOTIFICATIONS' : 'DISABLE_HOST_NOTIFICATIONS'),
+                'include_services' => $type === 'hostAndServices',
             ]);
         } catch (\Throwable $e) {
             Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for host %s: %s', $eventType, $hostUuid, $e->getMessage()));
@@ -377,9 +585,6 @@ class ExternalCommandEventlogger {
      * Logs enabling or disabling the notifications of a service
      * (ExternalCommands::enableServiceNotifications() / disableServiceNotifications()).
      *
-     * data.notifications_enabled_before is the service's notification state when the command was sent (null if unknown).
-     * If it already matches, the command does not change anything.
-     *
      * @param bool $enable
      * @param string $hostUuid
      * @param string $serviceUuid
@@ -389,8 +594,7 @@ class ExternalCommandEventlogger {
         $eventType = $enable ? EventlogTypes::SERVICE_NOTIFICATIONS_ENABLE : EventlogTypes::SERVICE_NOTIFICATIONS_DISABLE;
         try {
             return $this->saveServiceEvent($eventType, $hostUuid, $serviceUuid, [
-                'command'                      => $enable ? 'ENABLE_SVC_NOTIFICATIONS' : 'DISABLE_SVC_NOTIFICATIONS',
-                'notifications_enabled_before' => $this->getServiceNotificationsEnabled($serviceUuid),
+                'command' => $enable ? 'ENABLE_SVC_NOTIFICATIONS' : 'DISABLE_SVC_NOTIFICATIONS',
             ]);
         } catch (\Throwable $e) {
             Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for service %s: %s', $eventType, $serviceUuid, $e->getMessage()));
@@ -399,10 +603,67 @@ class ExternalCommandEventlogger {
     }
 
     /**
-     * Logs enabling or disabling the flap detection of a host (ExternalCommands::enableOrDisableHostFlapdetection()).
+     * Logs enabling or disabling the active checks of a host (ENABLE/DISABLE_HOST_CHECK).
      *
-     * data.flap_detection_enabled_before is the host's flap detection state when the command was sent (null if unknown).
-     * If it already matches, the command does not change anything.
+     * @param bool $enable
+     * @param string $hostUuid
+     * @return bool
+     */
+    public function logHostActiveChecks(bool $enable, string $hostUuid): bool {
+        $eventType = $enable ? EventlogTypes::HOST_ACTIVE_CHECKS_ENABLE : EventlogTypes::HOST_ACTIVE_CHECKS_DISABLE;
+        try {
+            return $this->saveHostEvent($eventType, $hostUuid, [
+                'command' => $enable ? 'ENABLE_HOST_CHECK' : 'DISABLE_HOST_CHECK',
+            ]);
+        } catch (\Throwable $e) {
+            Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for host %s: %s', $eventType, $hostUuid, $e->getMessage()));
+            return false;
+        }
+    }
+
+    /**
+     * Logs enabling or disabling the active checks of a service (ENABLE/DISABLE_SVC_CHECK).
+     *
+     * @param bool $enable
+     * @param string $hostUuid
+     * @param string $serviceUuid
+     * @return bool
+     */
+    public function logServiceActiveChecks(bool $enable, string $hostUuid, string $serviceUuid): bool {
+        $eventType = $enable ? EventlogTypes::SERVICE_ACTIVE_CHECKS_ENABLE : EventlogTypes::SERVICE_ACTIVE_CHECKS_DISABLE;
+        try {
+            return $this->saveServiceEvent($eventType, $hostUuid, $serviceUuid, [
+                'command' => $enable ? 'ENABLE_SVC_CHECK' : 'DISABLE_SVC_CHECK',
+            ]);
+        } catch (\Throwable $e) {
+            Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for service %s: %s', $eventType, $serviceUuid, $e->getMessage()));
+            return false;
+        }
+    }
+
+    /**
+     * Logs an instance wide command without object (e.g. ENABLE/DISABLE_NOTIFICATIONS).
+     * Saved with model System, object_id 0 in the root container.
+     *
+     * @param string $eventType One of the EventlogTypes::SYSTEM_* types
+     * @param string $command Naemon command
+     * @return bool
+     */
+    public function logSystemCommand(string $eventType, string $command): bool {
+        try {
+            $data = [
+                'source'  => $this->source,
+                'command' => $command,
+            ];
+            return $this->save($eventType, 'System', 0, 'System', $data, [ROOT_CONTAINER]);
+        } catch (\Throwable $e) {
+            Log::error(sprintf('ExternalCommandEventlogger: Could not log %s: %s', $eventType, $e->getMessage()));
+            return false;
+        }
+    }
+
+    /**
+     * Logs enabling or disabling the flap detection of a host (ExternalCommands::enableOrDisableHostFlapdetection()).
      *
      * @param bool $enable
      * @param string $hostUuid
@@ -412,8 +673,7 @@ class ExternalCommandEventlogger {
         $eventType = $enable ? EventlogTypes::HOST_FLAPDETECTION_ENABLE : EventlogTypes::HOST_FLAPDETECTION_DISABLE;
         try {
             return $this->saveHostEvent($eventType, $hostUuid, [
-                'command'                       => $enable ? 'ENABLE_HOST_FLAP_DETECTION' : 'DISABLE_HOST_FLAP_DETECTION',
-                'flap_detection_enabled_before' => $this->getHostFlapDetectionEnabled($hostUuid),
+                'command' => $enable ? 'ENABLE_HOST_FLAP_DETECTION' : 'DISABLE_HOST_FLAP_DETECTION',
             ]);
         } catch (\Throwable $e) {
             Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for host %s: %s', $eventType, $hostUuid, $e->getMessage()));
@@ -424,9 +684,6 @@ class ExternalCommandEventlogger {
     /**
      * Logs enabling or disabling the flap detection of a service (ExternalCommands::enableOrDisableServiceFlapdetection()).
      *
-     * data.flap_detection_enabled_before is the service's flap detection state when the command was sent (null if unknown).
-     * If it already matches, the command does not change anything.
-     *
      * @param bool $enable
      * @param string $hostUuid
      * @param string $serviceUuid
@@ -436,8 +693,7 @@ class ExternalCommandEventlogger {
         $eventType = $enable ? EventlogTypes::SERVICE_FLAPDETECTION_ENABLE : EventlogTypes::SERVICE_FLAPDETECTION_DISABLE;
         try {
             return $this->saveServiceEvent($eventType, $hostUuid, $serviceUuid, [
-                'command'                       => $enable ? 'ENABLE_SVC_FLAP_DETECTION' : 'DISABLE_SVC_FLAP_DETECTION',
-                'flap_detection_enabled_before' => $this->getServiceFlapDetectionEnabled($serviceUuid),
+                'command' => $enable ? 'ENABLE_SVC_FLAP_DETECTION' : 'DISABLE_SVC_FLAP_DETECTION',
             ]);
         } catch (\Throwable $e) {
             Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for service %s: %s', $eventType, $serviceUuid, $e->getMessage()));
@@ -505,12 +761,13 @@ class ExternalCommandEventlogger {
      *
      * @param string $hostUuid
      * @param string $type hostOnly or hostAndServices
+     * @param string|null $command Naemon command if it differs from the default (API)
      * @return bool
      */
-    public function logHostReschedule(string $hostUuid, string $type): bool {
+    public function logHostReschedule(string $hostUuid, string $type, ?string $command = null): bool {
         try {
             return $this->saveHostEvent(EventlogTypes::HOST_RESCHEDULE, $hostUuid, [
-                'command'          => 'SCHEDULE_FORCED_HOST_CHECK',
+                'command'          => $command ?? 'SCHEDULE_FORCED_HOST_CHECK',
                 'include_services' => $type === 'hostAndServices',
             ]);
         } catch (\Throwable $e) {
@@ -522,30 +779,14 @@ class ExternalCommandEventlogger {
     /**
      * Logs a forced reschedule of a service check (ExternalCommands::rescheduleService()).
      *
-     * ExternalCommands::rescheduleService() only sends the command if active checks are enabled for the service (ITC-2525),
-     * but returns true anyway. Therefore data.active_checks_enabled is stored (null if unknown).
-     *
      * @param string $hostUuid
      * @param string $serviceUuid
      * @return bool
      */
     public function logServiceReschedule(string $hostUuid, string $serviceUuid): bool {
         try {
-            $activeChecksEnabled = null;
-            try {
-                /** @var ServicesTable $ServicesTable */
-                $ServicesTable = TableRegistry::getTableLocator()->get('Services');
-                $service = $ServicesTable->getServiceForRescheduling($serviceUuid);
-                if (!empty($service)) {
-                    $activeChecksEnabled = (bool)$service->getValueOf('active_checks_enabled');
-                }
-            } catch (\Throwable $e) {
-                Log::error(sprintf('ExternalCommandEventlogger: Could not read active checks of service %s: %s', $serviceUuid, $e->getMessage()));
-            }
-
             return $this->saveServiceEvent(EventlogTypes::SERVICE_RESCHEDULE, $hostUuid, $serviceUuid, [
-                'command'               => 'SCHEDULE_FORCED_SVC_CHECK',
-                'active_checks_enabled' => $activeChecksEnabled,
+                'command' => 'SCHEDULE_FORCED_SVC_CHECK',
             ]);
         } catch (\Throwable $e) {
             Log::error(sprintf('ExternalCommandEventlogger: Could not log %s for service %s: %s', EventlogTypes::SERVICE_RESCHEDULE, $serviceUuid, $e->getMessage()));
@@ -913,120 +1154,6 @@ class ExternalCommandEventlogger {
     }
 
     /**
-     * @param string $hostUuid
-     * @return int|null 0 = Up, 1 = Down, 2 = Unreachable, null if the host has no status (yet)
-     */
-    private function getCurrentHostState(string $hostUuid): ?int {
-        try {
-            $DbBackend = new DbBackend();
-            $HoststatusFields = new HoststatusFields($DbBackend);
-            $HoststatusFields->currentState();
-            $hoststatus = $DbBackend->getHoststatusTable()->byUuid($hostUuid, $HoststatusFields);
-            if (isset($hoststatus['Hoststatus']['current_state'])) {
-                return (int)$hoststatus['Hoststatus']['current_state'];
-            }
-        } catch (\Throwable $e) {
-            Log::error(sprintf('ExternalCommandEventlogger: Could not read status of host %s: %s', $hostUuid, $e->getMessage()));
-        }
-        return null;
-    }
-
-    /**
-     * @param string $hostUuid
-     * @return bool|null Current notification state of the host, null if the host has no status (yet)
-     */
-    private function getHostNotificationsEnabled(string $hostUuid): ?bool {
-        try {
-            $DbBackend = new DbBackend();
-            $HoststatusFields = new HoststatusFields($DbBackend);
-            $HoststatusFields->notificationsEnabled();
-            $hoststatus = $DbBackend->getHoststatusTable()->byUuid($hostUuid, $HoststatusFields);
-            if (isset($hoststatus['Hoststatus']['notifications_enabled'])) {
-                return (bool)$hoststatus['Hoststatus']['notifications_enabled'];
-            }
-        } catch (\Throwable $e) {
-            Log::error(sprintf('ExternalCommandEventlogger: Could not read status of host %s: %s', $hostUuid, $e->getMessage()));
-        }
-        return null;
-    }
-
-    /**
-     * @param string $hostUuid
-     * @return bool|null Current flap detection state of the host, null if the host has no status (yet)
-     */
-    private function getHostFlapDetectionEnabled(string $hostUuid): ?bool {
-        try {
-            $DbBackend = new DbBackend();
-            $HoststatusFields = new HoststatusFields($DbBackend);
-            $HoststatusFields->flapDetectionEnabled();
-            $hoststatus = $DbBackend->getHoststatusTable()->byUuid($hostUuid, $HoststatusFields);
-            if (isset($hoststatus['Hoststatus']['flap_detection_enabled'])) {
-                return (bool)$hoststatus['Hoststatus']['flap_detection_enabled'];
-            }
-        } catch (\Throwable $e) {
-            Log::error(sprintf('ExternalCommandEventlogger: Could not read status of host %s: %s', $hostUuid, $e->getMessage()));
-        }
-        return null;
-    }
-
-    /**
-     * @param string $serviceUuid
-     * @return bool|null Current flap detection state of the service, null if the service has no status (yet)
-     */
-    private function getServiceFlapDetectionEnabled(string $serviceUuid): ?bool {
-        try {
-            $DbBackend = new DbBackend();
-            $ServicestatusFields = new ServicestatusFields($DbBackend);
-            $ServicestatusFields->flapDetectionEnabled();
-            $servicestatus = $DbBackend->getServicestatusTable()->byUuid($serviceUuid, $ServicestatusFields);
-            if (isset($servicestatus['Servicestatus']['flap_detection_enabled'])) {
-                return (bool)$servicestatus['Servicestatus']['flap_detection_enabled'];
-            }
-        } catch (\Throwable $e) {
-            Log::error(sprintf('ExternalCommandEventlogger: Could not read status of service %s: %s', $serviceUuid, $e->getMessage()));
-        }
-        return null;
-    }
-
-    /**
-     * @param string $serviceUuid
-     * @return bool|null Current notification state of the service, null if the service has no status (yet)
-     */
-    private function getServiceNotificationsEnabled(string $serviceUuid): ?bool {
-        try {
-            $DbBackend = new DbBackend();
-            $ServicestatusFields = new ServicestatusFields($DbBackend);
-            $ServicestatusFields->notificationsEnabled();
-            $servicestatus = $DbBackend->getServicestatusTable()->byUuid($serviceUuid, $ServicestatusFields);
-            if (isset($servicestatus['Servicestatus']['notifications_enabled'])) {
-                return (bool)$servicestatus['Servicestatus']['notifications_enabled'];
-            }
-        } catch (\Throwable $e) {
-            Log::error(sprintf('ExternalCommandEventlogger: Could not read status of service %s: %s', $serviceUuid, $e->getMessage()));
-        }
-        return null;
-    }
-
-    /**
-     * @param string $serviceUuid
-     * @return int|null 0 = Ok, 1 = Warning, 2 = Critical, 3 = Unknown, null if the service has no status (yet)
-     */
-    private function getCurrentServiceState(string $serviceUuid): ?int {
-        try {
-            $DbBackend = new DbBackend();
-            $ServicestatusFields = new ServicestatusFields($DbBackend);
-            $ServicestatusFields->currentState();
-            $servicestatus = $DbBackend->getServicestatusTable()->byUuid($serviceUuid, $ServicestatusFields);
-            if (isset($servicestatus['Servicestatus']['current_state'])) {
-                return (int)$servicestatus['Servicestatus']['current_state'];
-            }
-        } catch (\Throwable $e) {
-            Log::error(sprintf('ExternalCommandEventlogger: Could not read status of service %s: %s', $serviceUuid, $e->getMessage()));
-        }
-        return null;
-    }
-
-    /**
      * Saves an event for a host group. Name is the host group name,
      * the container is the one the host group belongs to (parent of the host group's container).
      *
@@ -1117,7 +1244,6 @@ class ExternalCommandEventlogger {
                 'Hosts.uuid',
                 'Hosts.name',
                 'Hosts.container_id',
-                'Hosts.satellite_id',
             ])
             ->contain([
                 'Servicetemplates',
@@ -1147,7 +1273,6 @@ class ExternalCommandEventlogger {
             'source'       => $this->source,
             'host_uuid'    => $host->uuid,
             'service_uuid' => $service->uuid,
-            'satellite_id' => (int)$host->satellite_id,
         ], $data);
 
         return $this->save($type, 'Service', (int)$service->id, sprintf('%s/%s', $host->name, $serviceName), $data, $host->getContainerIds());
@@ -1172,7 +1297,6 @@ class ExternalCommandEventlogger {
                 'Hosts.uuid',
                 'Hosts.name',
                 'Hosts.container_id',
-                'Hosts.satellite_id',
             ])
             ->contain([
                 'HostsToContainersSharing',
@@ -1188,9 +1312,8 @@ class ExternalCommandEventlogger {
         }
 
         $data = array_merge([
-            'source'       => $this->source,
-            'host_uuid'    => $host->uuid,
-            'satellite_id' => (int)$host->satellite_id,
+            'source'    => $this->source,
+            'host_uuid' => $host->uuid,
         ], $data);
 
         return $this->save($type, 'Host', (int)$host->id, (string)$host->name, $data, $host->getContainerIds());

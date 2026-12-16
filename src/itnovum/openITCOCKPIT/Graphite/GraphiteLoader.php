@@ -187,7 +187,7 @@ class GraphiteLoader {
     /**
      * @param int $checkInterval in seconds
      */
-    public function setCheckInterval($checkInterval) {
+    public function setCheckInterval($checkInterval): void {
         $this->checkInterval = max(0, (int)$checkInterval);
     }
 
@@ -315,7 +315,7 @@ class GraphiteLoader {
      * @return array|string
      * @throws \GuzzleHttp\Exception\GuzzleException
      */
-    private function sendRawRequest(GraphiteMetric $GraphiteMetric) {
+    private function sendRawRequest(GraphiteMetric $GraphiteMetric): array|string|null {
         $options = $this->getBaseRequestOptions();
         $options['target'] = sprintf(
             '%s.%s',
@@ -379,7 +379,7 @@ class GraphiteLoader {
      * @param array|null $rawResponse Raw values to detect the gaps, if $data is calculated (e.g. counter)
      * @return array
      */
-    private function normalizeData($data, $rawResponse = null) {
+    private function normalizeData($data, $rawResponse = null): array {
         $normalizedData = [];
 
         if (is_array($data)) {
@@ -420,7 +420,7 @@ class GraphiteLoader {
      * @param array $rawDatapoints [[value, timestamp], ...] to detect the gaps
      * @return array
      */
-    private function applyGaps(array $datapoints, array $rawDatapoints) {
+    private function applyGaps(array $datapoints, array $rawDatapoints): array {
         if (empty($datapoints)) {
             return [];
         }
@@ -478,11 +478,11 @@ class GraphiteLoader {
     }
 
     /**
-     * regular interval between chwcksin the data
+     * regular interval between checks in the data
      * @param array $datapoints [[value, timestamp], ...]
      * @return int Seconds between two datapoints
      */
-    private function getStep(array $datapoints) {
+    private function getStep(array $datapoints): int {
         if (count($datapoints) < 2) {
             return 0;
         }
@@ -498,7 +498,7 @@ class GraphiteLoader {
      * @param int $step
      * @return float Seconds between two values, from which on it is a gap
      */
-    private function getGapThreshold($step) {
+    private function getGapThreshold($step): float {
         if ($this->checkInterval === 0) {
             // Check interval unknown
             return $step * self::GAP_TOLERANCE_FACTOR;
@@ -514,7 +514,7 @@ class GraphiteLoader {
      * @param array $datapoints [[value, timestamp], ...]
      * @return int[]
      */
-    private function getTimestampsWithValue(array $datapoints) {
+    private function getTimestampsWithValue(array $datapoints): array {
         $timestamps = [];
         foreach ($datapoints as $datapoint) {
             if ($datapoint[0] !== null) {
@@ -530,7 +530,7 @@ class GraphiteLoader {
      * @param float $gapThreshold
      * @return array [timestamp of the last value before the gap => timestamp of the next value]
      */
-    private function getGaps(array $timestampsWithValue, $lastTimestamp, $gapThreshold) {
+    private function getGaps(array $timestampsWithValue, $lastTimestamp, $gapThreshold): array {
         $gaps = [];
         $previousTimestamp = null;
         foreach ($timestampsWithValue as $timestamp) {

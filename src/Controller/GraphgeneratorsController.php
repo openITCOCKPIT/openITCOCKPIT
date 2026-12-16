@@ -72,6 +72,8 @@ class GraphgeneratorsController extends AppController {
         $forcedUnit = $this->request->getQuery('forcedUnit', null);
         $aggregation = $this->request->getQuery('aggregation', 'avg');
         $debug = $this->request->getQuery('debug', 'false') === 'true';
+        // ITC-3932 Default true, to keep the behavior for all other graphs (popover, maps, ...)
+        $hideNullValues = $this->request->getQuery('hideNullValues', 'true') === 'true';
 
         if (is_numeric($hours)) {
             $hours = (int)$hours;
@@ -95,11 +97,11 @@ class GraphgeneratorsController extends AppController {
                 $PerfdataLoader = new \PrometheusModule\Lib\PrometheusPerfdataLoader();
                 $adapter = new PrometheusAdapter();
                 // @todo: Both dataLoaders may share one interface for future (?)
-                $performance_data = $PerfdataLoader->getPerfdataByUuid($Service, $start, $end, $jsTimestamp, $scale, $forcedUnit, $debug, $gauge, $isoTimestamp);
+                $performance_data = $PerfdataLoader->getPerfdataByUuid($Service, $start, $end, $jsTimestamp, $scale, $forcedUnit, $debug, $gauge, $isoTimestamp, $hideNullValues);
             } else {
                 $PerfdataLoader = new PerfdataLoader($this->DbBackend, $this->PerfdataBackend);
                 $adapter = new NagiosAdapter();
-                $performance_data = $PerfdataLoader->getPerfdataByUuid($hostUuid, $serviceUuid, $start, $end, $jsTimestamp, $aggregation, $gauge, $scale, $forcedUnit, $debug, $isoTimestamp);
+                $performance_data = $PerfdataLoader->getPerfdataByUuid($hostUuid, $serviceUuid, $start, $end, $jsTimestamp, $aggregation, $gauge, $scale, $forcedUnit, $debug, $isoTimestamp, $hideNullValues);
             }
             // Generate Setup
             foreach ($performance_data as $index => $object) {

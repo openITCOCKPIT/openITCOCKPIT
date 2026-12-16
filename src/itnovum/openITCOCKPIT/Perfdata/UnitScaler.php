@@ -97,8 +97,12 @@ class UnitScaler {
     public function __construct($gauge) {
         $this->gauge = $gauge;
         $this->unit = $gauge['datasource']['unit'];
-        if (!empty($gauge['data'])) {
-            $this->maxValue = max($gauge['data']);
+        // Ignore null values (gaps in the graph, ITC-3932)
+        $values = array_filter($gauge['data'] ?? [], function ($value) {
+            return $value !== null;
+        });
+        if (!empty($values)) {
+            $this->maxValue = max($values);
         }
     }
 
@@ -285,6 +289,11 @@ class UnitScaler {
     }
 
     private function shiftValue($value, array $targetUnit) {
+        if ($value === null) {
+            // Keep gaps as gaps, null / factor would be 0
+            return null;
+        }
+
         if ($targetUnit['type'] === 'multiplication') {
             return $value * $targetUnit['factor'];
         }

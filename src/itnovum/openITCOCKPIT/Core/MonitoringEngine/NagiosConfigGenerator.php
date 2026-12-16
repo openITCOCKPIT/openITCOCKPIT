@@ -2928,13 +2928,18 @@ class NagiosConfigGenerator {
 
     /**
      * I will remove the given $directory entirely and recursively.
-     * If any file is found that does not have the given $suffix, deleting is cancelled.
+     * If any file is found that does not have the given $suffix, deleting is canceled.
      *
      * @param string $directory I am the base directory which will be removed including all folders and files in it.
-     * @param string $suffix I am the suffix to compare the files in the given $directory with. If any other file exists, deleting is cancelled.
+     * @param string $suffix I am the suffix to compare the files in the given $directory with. If any other file exists, deleting is canceled.
      * @return bool
      */
     private function rmDir(string $directory, string $suffix): bool {
+        // This method should only be used to delete local whisper files, so we add some extra security for good measure.
+        if (empty($directory) || in_array($directory, ['.', '..', '/', './'], true)) {
+            return false;
+        }
+
         if (!is_dir($directory)) {
             return true;
         }
@@ -2954,9 +2959,20 @@ class NagiosConfigGenerator {
                 if (!str_ends_with($fileInfo->getPathName(), $suffix)) {
                     return false;
                 }
-                unlink($fileInfo->getPathname());
+
+                if (!unlink($fileInfo->getPathname())) {
+                    // Could not delete file, return error
+                    return false;
+                }
             }
         }
+
+        // All files and directories have been deleted, now delete the directory itself
+        if (!rmdir($directory)) {
+            // Could not delete directory, return error
+            return false;
+        }
+
         return true;
     }
 
@@ -2975,7 +2991,9 @@ class NagiosConfigGenerator {
             $folder = $deletedHost->get('uuid') . DS;
 
             // Recursively delete the directory with whisper files.
-            $this->rmDir($wspPath . $folder, 'wsp');
+            if (!empty($deletedHost->get('uuid'))) {
+                $this->rmDir($wspPath . $folder, 'wsp');
+            }
 
             // Store the fact that cleanup has been done.
             $deletedHost->set('deleted_perfdata', 1);
@@ -2993,7 +3011,9 @@ class NagiosConfigGenerator {
             $folder = $deletedService->host_uuid . DS . $deletedService->uuid . DS;
 
             // Recursively delete the directory with whisper files.
-            $this->rmDir($wspPath . $folder, 'wsp');
+            if (!empty($deletedService->host_uuid) && !empty($deletedService->uuid)) {
+                $this->rmDir($wspPath . $folder, 'wsp');
+            }
 
             // Update the fact that old perfdata have been deleted.
             $deletedService->set('deleted_perfdata', 1);

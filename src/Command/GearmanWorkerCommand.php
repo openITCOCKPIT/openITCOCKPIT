@@ -1734,8 +1734,10 @@ class GearmanWorkerCommand extends Command {
             }
 
             // Now we remove Graphite data from removed hosts.
-            $NagiosConfigGenerator->deleteServicePerfdata();
-            $NagiosConfigGenerator->deleteHostPerfdata();
+            if ($successfully === 1) {
+                $NagiosConfigGenerator->deleteServicePerfdata();
+                $NagiosConfigGenerator->deleteHostPerfdata();
+            }
         } else {
             //Error with new configuration :-(
             $successfully = 0;

@@ -1,21 +1,27 @@
 <?php
-// Copyright (C) <2015>  <it-novum GmbH>
+// Copyright (C) 2015-2025  it-novum GmbH
+// Copyright (C) 2025-today AVENDIS GmbH
 //
 // This file is dual licensed
 //
 // 1.
-//	This program is free software: you can redistribute it and/or modify
-//	it under the terms of the GNU General Public License as published by
-//	the Free Software Foundation, version 3 of the License.
+//     This program is free software: you can redistribute it and/or modify
+//     it under the terms of the GNU General Public License as published by
+//     the Free Software Foundation, version 3 of the License.
 //
-//	This program is distributed in the hope that it will be useful,
-//	but WITHOUT ANY WARRANTY; without even the implied warranty of
-//	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-//	GNU General Public License for more details.
+//     This program is distributed in the hope that it will be useful,
+//     but WITHOUT ANY WARRANTY; without even the implied warranty of
+//     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+//     GNU General Public License for more details.
 //
-//	You should have received a copy of the GNU General Public License
-//	along with this program.  If not, see <http://www.gnu.org/licenses/>.
+//     You should have received a copy of the GNU General Public License
+//     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 //
+// 2.
+//     If you purchased an openITCOCKPIT Enterprise Edition you can use this file
+//     under the terms of the openITCOCKPIT Enterprise Edition license agreement.
+//     License agreement and license key will be shipped with the order
+//     confirmation.
 
 // 2.
 //	If you purchased an openITCOCKPIT Enterprise Edition you can use this file
@@ -27,6 +33,7 @@ declare(strict_types=1);
 
 namespace Statusengine3Module\Model\Table;
 
+use App\Lib\Interfaces\ScheduleddowntimesServicesTableInterface;
 use App\Model\Entity\Systemdowntime;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
@@ -49,7 +56,7 @@ use Cake\Validation\Validator;
  * @method \Statusengine3Module\Model\Entity\StatusengineServiceScheduleddowntime[]|\Cake\Datasource\ResultSetInterface|false deleteMany(iterable $entities, $options = [])
  * @method \Statusengine3Module\Model\Entity\StatusengineServiceScheduleddowntime[]|\Cake\Datasource\ResultSetInterface deleteManyOrFail(iterable $entities, $options = [])
  */
-class StatusengineServiceScheduleddowntimesTable extends Table {
+class StatusengineServiceScheduleddowntimesTable extends Table implements ScheduleddowntimesServicesTableInterface {
     /**
      * Initialize method
      *
@@ -87,6 +94,10 @@ class StatusengineServiceScheduleddowntimesTable extends Table {
         return $rules;
     }
 
+    /**
+     * @param Systemdowntime $systemdowntime
+     * @return bool
+     */
     public function checkIfRecurringDowntimeWasScheduled(Systemdowntime $systemdowntime): bool {
         return $this->exists([
             'comment_data'         => $systemdowntime->getRecurringDowntimeComment(),

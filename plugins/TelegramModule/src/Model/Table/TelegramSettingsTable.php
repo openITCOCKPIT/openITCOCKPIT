@@ -56,6 +56,7 @@ class TelegramSettingsTable extends Table {
         $validator
             ->scalar('token')
             ->maxLength('token', 255)
+            ->requirePresence('token', 'create')
             ->notEmptyString('token');
 
         $validator

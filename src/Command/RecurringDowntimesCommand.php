@@ -28,6 +28,8 @@ declare(strict_types=1);
 namespace App\Command;
 
 use App\itnovum\openITCOCKPIT\Monitoring\Naemon\ExternalCommands;
+use App\Lib\Interfaces\ScheduleddowntimesHostsTableInterface;
+use App\Lib\Interfaces\ScheduleddowntimesServicesTableInterface;
 use App\Model\Entity\Systemdowntime;
 use App\Model\Table\ContainersTable;
 use App\Model\Table\HostgroupsTable;
@@ -42,6 +44,8 @@ use Cake\Core\Plugin;
 use Cake\Datasource\Exception\RecordNotFoundException;
 use Cake\ORM\TableRegistry;
 use Cake\Utility\Hash;
+use DistributeModule\Model\Table\SatellitesTable;
+use itnovum\openITCOCKPIT\Core\DbBackend;
 use itnovum\openITCOCKPIT\Core\Interfaces\CronjobInterface;
 use Statusengine3Module\Model\Table\StatusengineHostScheduleddowntimesTable;
 use Statusengine3Module\Model\Table\StatusengineServiceScheduleddowntimesTable;
@@ -50,14 +54,14 @@ use Statusengine3Module\Model\Table\StatusengineServiceScheduleddowntimesTable;
  * RecurringDowntimes command.
  */
 class RecurringDowntimesCommand extends Command implements CronjobInterface {
-    private ContainersTable $containersTable;
-    private ServicesTable $servicesTable;
-    private HostgroupsTable $hostgroupsTable;
-    private HostsTable $hostsTable;
-    private SystemdowntimesTable $systemdowntimesTable;
-    private ExternalCommands $externalCommands;
-    private StatusengineHostScheduleddowntimesTable $statusengineHostScheduleddowntimesTable;
-    private StatusengineServiceScheduleddowntimesTable $statusengineServiceScheduleddowntimesTable;
+    private ContainersTable $ContainersTable;
+    private ServicesTable $ServicesTable;
+    private HostgroupsTable $HostgroupsTable;
+    private HostsTable $HostsTable;
+    private SystemdowntimesTable $SystemdowntimesTable;
+    private ExternalCommands $ExternalCommands;
+    private ScheduleddowntimesHostsTableInterface $ScheduleddowntimesHostsTable;
+    private ScheduleddowntimesServicesTableInterface $ScheduleddowntimesServicesTable;
 
     /**
      * Hook method for defining this command's option parser.
@@ -83,18 +87,20 @@ class RecurringDowntimesCommand extends Command implements CronjobInterface {
     public function execute(Arguments $args, ConsoleIo $io) {
         $io->setStyle('red', ['text' => 'red', 'blink' => false]);
 
+        $DbBackend = new DbBackend();
+
         try {
-            $this->systemdowntimesTable = TableRegistry::getTableLocator()->get('Systemdowntimes');
-            $this->containersTable = TableRegistry::getTableLocator()->get('Containers');
-            $this->hostsTable = TableRegistry::getTableLocator()->get('Hosts');
-            $this->servicesTable = TableRegistry::getTableLocator()->get('Services');
-            $this->hostgroupsTable = TableRegistry::getTableLocator()->get('Hostgroups');
-            $this->statusengineHostScheduleddowntimesTable = TableRegistry::getTableLocator()->get('Statusengine3Module.StatusengineHostScheduleddowntimes');
-            $this->statusengineServiceScheduleddowntimesTable = TableRegistry::getTableLocator()->get('Statusengine3Module.StatusengineServiceScheduleddowntimes');
+            $this->SystemdowntimesTable = TableRegistry::getTableLocator()->get('Systemdowntimes');
+            $this->ContainersTable = TableRegistry::getTableLocator()->get('Containers');
+            $this->HostsTable = TableRegistry::getTableLocator()->get('Hosts');
+            $this->ServicesTable = TableRegistry::getTableLocator()->get('Services');
+            $this->HostgroupsTable = TableRegistry::getTableLocator()->get('Hostgroups');
+            $this->ScheduleddowntimesHostsTable = $DbBackend->getScheduleddowntimesHostsTable();
+            $this->ScheduleddowntimesServicesTable = $DbBackend->getScheduleddowntimesServicesTable();
 
-            $this->externalCommands = new ExternalCommands();
+            $this->ExternalCommands = new ExternalCommands();
 
-        } catch (\RuntimeException $e) {
+        } catch (\Exception $e) {
             $io->out('<red>' . $e->getMessage() . '</red>');
             $io->hr();
 
@@ -109,7 +115,7 @@ class RecurringDowntimesCommand extends Command implements CronjobInterface {
     }
 
     public function createMissingRecurringDowntimes() {
-        $systemdowntimes = $this->systemdowntimesTable->getRecurringDowntimesForCronjob();
+        $systemdowntimes = $this->SystemdowntimesTable->getRecurringDowntimesForCronjob();
 
         foreach ($systemdowntimes as $systemdowntime) {
             if (!$systemdowntime->isDueToday()) {
@@ -133,12 +139,12 @@ class RecurringDowntimesCommand extends Command implements CronjobInterface {
     private function isDowntimeScheduled(Systemdowntime $systemdowntime): bool {
         switch ((int)$systemdowntime->get('objecttype_id')) {
             case OBJECT_SERVICE:
-                return $this->statusengineServiceScheduleddowntimesTable->checkIfRecurringDowntimeWasScheduled($systemdowntime);
+                return $this->ScheduleddowntimesServicesTable->checkIfRecurringDowntimeWasScheduled($systemdowntime);
             case OBJECT_HOST:
             case OBJECT_NODE:
             case OBJECT_SATELLITE:
             case OBJECT_HOSTGROUP:
-                return $this->statusengineHostScheduleddowntimesTable->checkIfRecurringDowntimeWasScheduled($systemdowntime);
+                return $this->ScheduleddowntimesHostsTable->checkIfRecurringDowntimeWasScheduled($systemdowntime);
             default:
                 return false;
         }
@@ -181,8 +187,8 @@ class RecurringDowntimesCommand extends Command implements CronjobInterface {
      */
     private function setHostDowntime(Systemdowntime $systemdowntime): void {
         try {
-            $host = $this->hostsTable->getHostByIdOrFail($systemdowntime->get('object_id'));
-            $this->externalCommands->setHostDowntime([
+            $host = $this->HostsTable->getHostByIdOrFail($systemdowntime->get('object_id'));
+            $this->ExternalCommands->setHostDowntime([
                 'hostUuid'     => $host->get('uuid'),
                 'start'        => $systemdowntime->getScheduledStartTime(),
                 'end'          => $systemdowntime->getScheduledEndTime(),
@@ -193,7 +199,7 @@ class RecurringDowntimesCommand extends Command implements CronjobInterface {
             ]);
         } catch (RecordNotFoundException $e) {
             // The object for recurring downtime was deleted, so we delete the downtime
-            $this->systemdowntimesTable->delete($systemdowntime);
+            $this->SystemdowntimesTable->delete($systemdowntime);
         }
     }
 
@@ -203,8 +209,8 @@ class RecurringDowntimesCommand extends Command implements CronjobInterface {
      */
     private function setHostgroupDowntime(Systemdowntime $systemdowntime): void {
         try {
-            $hostgroupUuid = $this->hostgroupsTable->getHostgroupUuidById($systemdowntime->get('object_id'));
-            $this->externalCommands->setHostgroupDowntime([
+            $hostgroupUuid = $this->HostgroupsTable->getHostgroupUuidById($systemdowntime->get('object_id'));
+            $this->ExternalCommands->setHostgroupDowntime([
                 'hostgroupUuid' => $hostgroupUuid,
                 'start'         => $systemdowntime->getScheduledStartTime(),
                 'end'           => $systemdowntime->getScheduledEndTime(),
@@ -214,7 +220,7 @@ class RecurringDowntimesCommand extends Command implements CronjobInterface {
             ]);
         } catch (RecordNotFoundException $e) {
             // The object for recurring downtime was deleted, so we delete the downtime
-            $this->systemdowntimesTable->delete($systemdowntime);
+            $this->SystemdowntimesTable->delete($systemdowntime);
         }
     }
 
@@ -224,8 +230,8 @@ class RecurringDowntimesCommand extends Command implements CronjobInterface {
      */
     private function setServiceDowntime(Systemdowntime $systemdowntime): void {
         try {
-            $service = $this->servicesTable->getServiceByIdForExternalCommand($systemdowntime->get('object_id'));
-            $this->externalCommands->setServiceDowntime([
+            $service = $this->ServicesTable->getServiceByIdForExternalCommand($systemdowntime->get('object_id'));
+            $this->ExternalCommands->setServiceDowntime([
                 'hostUuid'     => $service->get('host')->get('uuid'),
                 'serviceUuid'  => $service->get('uuid'),
                 'start'        => $systemdowntime->getScheduledStartTime(),
@@ -237,7 +243,7 @@ class RecurringDowntimesCommand extends Command implements CronjobInterface {
             ]);
         } catch (RecordNotFoundException $e) {
             // The object for recurring downtime was deleted, so we delete the downtime
-            $this->systemdowntimesTable->delete($systemdowntime);
+            $this->SystemdowntimesTable->delete($systemdowntime);
         }
     }
 
@@ -246,8 +252,8 @@ class RecurringDowntimesCommand extends Command implements CronjobInterface {
      * @return void
      */
     private function setNodeDowntime(Systemdowntime $systemdowntime): void {
-        if (!$this->containersTable->existsById($systemdowntime->get('object_id'))) {
-            $this->systemdowntimesTable->delete($systemdowntime);
+        if (!$this->ContainersTable->existsById($systemdowntime->get('object_id'))) {
+            $this->SystemdowntimesTable->delete($systemdowntime);
             return;
         }
 
@@ -260,18 +266,18 @@ class RecurringDowntimesCommand extends Command implements CronjobInterface {
             //the downtimes
 
             if ($systemdowntime->get('object_id') == ROOT_CONTAINER) {
-                $childrenContainers = $this->containersTable->resolveChildrenOfContainerIds(ROOT_CONTAINER, true);
+                $childrenContainers = $this->ContainersTable->resolveChildrenOfContainerIds(ROOT_CONTAINER, true);
             } else {
-                $childrenContainers = $this->containersTable->resolveChildrenOfContainerIds($systemdowntime->get('object_id'));
-                $childrenContainers = $this->containersTable->removeRootContainer($childrenContainers);
+                $childrenContainers = $this->ContainersTable->resolveChildrenOfContainerIds($systemdowntime->get('object_id'));
+                $childrenContainers = $this->ContainersTable->removeRootContainer($childrenContainers);
             }
         }
 
 
-        $hosts = $this->hostsTable->getHostsByContainerId($childrenContainers, 'list', 'uuid');
+        $hosts = $this->HostsTable->getHostsByContainerId($childrenContainers, 'list', 'uuid');
         $hostUuids = array_keys($hosts);
 
-        $this->externalCommands->setContainerDowntime([
+        $this->ExternalCommands->setContainerDowntime([
             'hostUuids'    => $hostUuids,
             'start'        => $systemdowntime->getScheduledStartTime(),
             'end'          => $systemdowntime->getScheduledEndTime(),
@@ -289,17 +295,18 @@ class RecurringDowntimesCommand extends Command implements CronjobInterface {
         if (!Plugin::isLoaded('DistributeModule')) {
             return;
         }
-        $satellitesTable = TableRegistry::getTableLocator()->get('DistributeModule.Satellites');
-        if (!$satellitesTable->existsById($systemdowntime->get('object_id'))) {
-            $this->systemdowntimesTable->delete($systemdowntime);
+        /** @var SatellitesTable $SatellitesTable */
+        $SatellitesTable = TableRegistry::getTableLocator()->get('DistributeModule.Satellites');
+        if (!$SatellitesTable->existsById($systemdowntime->get('object_id'))) {
+            $this->SystemdowntimesTable->delete($systemdowntime);
             return;
         }
         try {
-            $hosts = $this->hostsTable->getHostsBySatelliteId($systemdowntime->get('object_id'));
+            $hosts = $this->HostsTable->getHostsBySatelliteId($systemdowntime->get('object_id'));
             $hostUuids = Hash::extract($hosts, '{n}[disabled=0].uuid');
             //satellite has same options as container downtimes
 
-            $this->externalCommands->setContainerDowntime([
+            $this->ExternalCommands->setContainerDowntime([
                 'hostUuids'    => $hostUuids,
                 'start'        => $systemdowntime->getScheduledStartTime(),
                 'end'          => $systemdowntime->getScheduledEndTime(),
@@ -309,7 +316,7 @@ class RecurringDowntimesCommand extends Command implements CronjobInterface {
             ]);
         } catch (RecordNotFoundException $e) {
             // The object for recurring downtime was deleted, so we delete the downtime
-            $this->systemdowntimesTable->delete($systemdowntime);
+            $this->SystemdowntimesTable->delete($systemdowntime);
         }
     }
 }

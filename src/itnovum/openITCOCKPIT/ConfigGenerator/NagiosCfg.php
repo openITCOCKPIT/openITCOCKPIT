@@ -77,6 +77,8 @@ class NagiosCfg extends ConfigGenerator implements ConfigInterface {
 
             'enable_mod_gearman' => 1,
 
+            'enable_status_file' => 0,
+
         ],
 
         'int' => [
@@ -212,6 +214,8 @@ class NagiosCfg extends ConfigGenerator implements ConfigInterface {
             'statusengine_enable_ocsp'  => 'Enables/Disabled Statusengine implementation of OCSP.',
 
             'enable_mod_gearman' => 'Enables/Disabled the Mod-Gearman Event Broker Module',
+
+            'enable_status_file' => 'Enables/Disabled the status file (status.dat). As the status file is written by the monitoring core, this option could has a HIGH PERFORMANCE IMPACT!',
 
         ];
 

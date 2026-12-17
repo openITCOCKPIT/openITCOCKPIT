@@ -120,16 +120,6 @@ class EventlogsTable extends Table {
             ->allowEmptyString('user_id');
 
         $validator
-            ->scalar('user_name')
-            ->maxLength('user_name', 255)
-            ->allowEmptyString('user_name');
-
-        $validator
-            ->scalar('user_email')
-            ->maxLength('user_email', 255)
-            ->allowEmptyString('user_email');
-
-        $validator
             ->scalar('name')
             ->maxLength('name', 255)
             ->requirePresence('name', 'create')
@@ -167,9 +157,9 @@ class EventlogsTable extends Table {
             'user_id',
             // For user events the object is the user itself, so show the current name if the user still exists
             'name'        => $query->expr('IF(Eventlogs.model = "User" AND Users.id IS NOT NULL, CONCAT(Users.firstname, " ", Users.lastname), Eventlogs.name)'),
-            // User who triggered the event: current values if the user still exists, otherwise the snapshot
-            'user_name'   => $query->expr('IF(Users.id IS NOT NULL, CONCAT(Users.firstname, " ", Users.lastname), Eventlogs.user_name)'),
-            'user_email'  => $query->expr('IF(Users.id IS NOT NULL, Users.email, Eventlogs.user_email)'),
+            // User who triggered the event, read from the users table (empty if the user got deleted)
+            'user_name'   => $query->expr('IF(Users.id IS NOT NULL, CONCAT(Users.firstname, " ", Users.lastname), NULL)'),
+            'user_email'  => 'Users.email',
             'user_exists' => $query->expr('IF(Users.id IS NOT NULL, 1, 0)'),
             'data',
             'created'
@@ -215,20 +205,7 @@ class EventlogsTable extends Table {
             $value = $where['user_name LIKE'];
             unset($where['user_name LIKE']);
             $query->where(function (QueryExpression $exp) use ($value, $currentUserName) {
-                return $exp->or([
-                    'Eventlogs.user_name LIKE' => $value
-                ])->like($currentUserName, $value);
-            });
-        }
-
-        if (isset($where['user_email LIKE'])) {
-            $value = $where['user_email LIKE'];
-            unset($where['user_email LIKE']);
-            $query->where(function (QueryExpression $exp) use ($value) {
-                return $exp->or([
-                    'Eventlogs.user_email LIKE' => $value,
-                    'Users.email LIKE'          => $value
-                ]);
+                return $exp->like($currentUserName, $value);
             });
         }
 
@@ -295,11 +272,9 @@ class EventlogsTable extends Table {
      * @param string $data JSON
      * @param array|int $container_ids
      * @param int|null $userId User who triggered the event
-     * @param string|null $userName Snapshot of the user's full name
-     * @param string|null $userEmail Snapshot of the user's email
      * @return bool
      */
-    public function saveNewEntity($type, $model, $objectId, $name, $data, $container_ids, ?int $userId = null, ?string $userName = null, ?string $userEmail = null) {
+    public function saveNewEntity($type, $model, $objectId, $name, $data, $container_ids, ?int $userId = null) {
 
         if (!is_array($container_ids)) {
             $container_ids = [$container_ids];
@@ -313,8 +288,6 @@ class EventlogsTable extends Table {
                 'model'      => $model,
                 'object_id'  => (int)$objectId,
                 'user_id'    => $userId,
-                'user_name'  => $userName !== null ? mb_substr($userName, 0, 255) : null,
-                'user_email' => $userEmail !== null ? mb_substr($userEmail, 0, 255) : null,
                 'name'       => $name,
                 'containers' => [
                     '_ids' => $container_ids

@@ -34,7 +34,6 @@ use itnovum\openITCOCKPIT\Core\Views\Logo;
 /**
  * @var \App\View\AppView $this
  * @var array $all_events
- * @var array $logTypes
  * @var array $typeTranslations
  * @var array $typeIconClasses
  */
@@ -84,13 +83,11 @@ $css = \App\itnovum\openITCOCKPIT\Core\AngularJS\PdfAssets::getCssFiles();
                     <?php echo __('Event Type'); ?>
                 </th>
                 <th>
-                    <?php echo __('Name'); ?>
+                    <?php echo __('Object name'); ?>
                 </th>
-                <?php if (in_array('login', $logTypes) || in_array('user_delete', $logTypes) || in_array('user_password_change', $logTypes)): ?>
-                    <th>
-                        <?php echo __('Email'); ?>
-                    </th>
-                <?php endif; ?>
+                <th>
+                    <?php echo __('User'); ?>
+                </th>
                 <th>
                     <?php echo __('Date'); ?>
                 </th>
@@ -113,15 +110,13 @@ $css = \App\itnovum\openITCOCKPIT\Core\AngularJS\PdfAssets::getCssFiles();
                             <s><?= h($event['name']); ?></s>
                         <?php endif; ?>
                     </td>
-                    <?php if (in_array('login', $logTypes) || in_array('user_delete', $logTypes) || in_array('user_password_change', $logTypes)): ?>
-                        <td>
-                            <?php if ($event['user_exists']): ?>
-                                <?= h($event['user_email']); ?>
-                            <?php else: ?>
-                                <s><?= h($event['user_email']); ?></s>
-                            <?php endif; ?>
-                        </td>
-                    <?php endif; ?>
+                    <td class="wrap">
+                        <?php // ITC-3897: User who triggered the event, empty if the user got deleted ?>
+                        <?php if ($event['user_exists']): ?>
+                            <?= h($event['user_name']); ?>
+                            <div class="small text-muted"><?= h($event['user_email']); ?></div>
+                        <?php endif; ?>
+                    </td>
                     <td>
                         <?= h($event['time']); ?>
                     </td>

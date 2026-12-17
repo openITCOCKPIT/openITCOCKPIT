@@ -27,7 +27,6 @@ declare(strict_types=1);
 
 namespace App\itnovum\openITCOCKPIT\Eventlog;
 
-use Cake\Core\Plugin;
 
 /**
  * ITC-3897
@@ -46,20 +45,6 @@ class EventlogTypes {
     public const SERVICE_DOWNTIME_CREATE = 'service_downtime_create';
     public const HOST_DOWNTIME_DELETE = 'host_downtime_delete';
     public const SERVICE_DOWNTIME_DELETE = 'service_downtime_delete';
-    public const HOSTGROUP_DOWNTIME_CREATE = 'hostgroup_downtime_create';
-    public const CONTAINER_DOWNTIME_CREATE = 'container_downtime_create';
-    public const HOST_RECURRING_DOWNTIME_CREATE = 'host_recurring_downtime_create';
-    public const HOST_RECURRING_DOWNTIME_DELETE = 'host_recurring_downtime_delete';
-    public const SERVICE_RECURRING_DOWNTIME_CREATE = 'service_recurring_downtime_create';
-    public const SERVICE_RECURRING_DOWNTIME_DELETE = 'service_recurring_downtime_delete';
-    public const HOSTGROUP_RECURRING_DOWNTIME_CREATE = 'hostgroup_recurring_downtime_create';
-    public const HOSTGROUP_RECURRING_DOWNTIME_DELETE = 'hostgroup_recurring_downtime_delete';
-    public const CONTAINER_RECURRING_DOWNTIME_CREATE = 'container_recurring_downtime_create';
-    public const CONTAINER_RECURRING_DOWNTIME_DELETE = 'container_recurring_downtime_delete';
-    // DistributeModule
-    public const SATELLITE_DOWNTIME_CREATE = 'satellite_downtime_create';
-    public const SATELLITE_RECURRING_DOWNTIME_CREATE = 'satellite_recurring_downtime_create';
-    public const SATELLITE_RECURRING_DOWNTIME_DELETE = 'satellite_recurring_downtime_delete';
 
     // Category: acknowledgement
     public const HOST_ACK_CREATE = 'host_ack_create';
@@ -157,97 +142,6 @@ class EventlogTypes {
                 'icon'        => ['fas', 'power-off'],
                 'iconPdf'     => 'fa fa-power-off',
                 'className'   => 'text-primary'
-            ],
-            self::HOSTGROUP_DOWNTIME_CREATE => [
-                'translation' => __('Host group downtime created'),
-                'category'    => self::CATEGORY_DOWNTIME,
-                'icon'        => ['fas', 'power-off'],
-                'iconPdf'     => 'fa fa-power-off',
-                'className'   => 'text-primary'
-            ],
-            self::CONTAINER_DOWNTIME_CREATE => [
-                'translation' => __('Container downtime created'),
-                'category'    => self::CATEGORY_DOWNTIME,
-                'icon'        => ['fas', 'power-off'],
-                'iconPdf'     => 'fa fa-power-off',
-                'className'   => 'text-primary'
-            ],
-            self::HOST_RECURRING_DOWNTIME_CREATE => [
-                'translation' => __('Recurring host downtime created'),
-                'category'    => self::CATEGORY_DOWNTIME,
-                'icon'        => ['fas', 'repeat'],
-                'iconPdf'     => 'fa fa-repeat',
-                'className'   => 'text-primary'
-            ],
-            self::HOST_RECURRING_DOWNTIME_DELETE => [
-                'translation' => __('Recurring host downtime deleted'),
-                'category'    => self::CATEGORY_DOWNTIME,
-                'icon'        => ['fas', 'repeat'],
-                'iconPdf'     => 'fa fa-repeat',
-                'className'   => 'text-danger'
-            ],
-            self::SERVICE_RECURRING_DOWNTIME_CREATE => [
-                'translation' => __('Recurring service downtime created'),
-                'category'    => self::CATEGORY_DOWNTIME,
-                'icon'        => ['fas', 'repeat'],
-                'iconPdf'     => 'fa fa-repeat',
-                'className'   => 'text-primary'
-            ],
-            self::SERVICE_RECURRING_DOWNTIME_DELETE => [
-                'translation' => __('Recurring service downtime deleted'),
-                'category'    => self::CATEGORY_DOWNTIME,
-                'icon'        => ['fas', 'repeat'],
-                'iconPdf'     => 'fa fa-repeat',
-                'className'   => 'text-danger'
-            ],
-            self::HOSTGROUP_RECURRING_DOWNTIME_CREATE => [
-                'translation' => __('Recurring host group downtime created'),
-                'category'    => self::CATEGORY_DOWNTIME,
-                'icon'        => ['fas', 'repeat'],
-                'iconPdf'     => 'fa fa-repeat',
-                'className'   => 'text-primary'
-            ],
-            self::HOSTGROUP_RECURRING_DOWNTIME_DELETE => [
-                'translation' => __('Recurring host group downtime deleted'),
-                'category'    => self::CATEGORY_DOWNTIME,
-                'icon'        => ['fas', 'repeat'],
-                'iconPdf'     => 'fa fa-repeat',
-                'className'   => 'text-danger'
-            ],
-            self::CONTAINER_RECURRING_DOWNTIME_CREATE => [
-                'translation' => __('Recurring container downtime created'),
-                'category'    => self::CATEGORY_DOWNTIME,
-                'icon'        => ['fas', 'repeat'],
-                'iconPdf'     => 'fa fa-repeat',
-                'className'   => 'text-primary'
-            ],
-            self::CONTAINER_RECURRING_DOWNTIME_DELETE => [
-                'translation' => __('Recurring container downtime deleted'),
-                'category'    => self::CATEGORY_DOWNTIME,
-                'icon'        => ['fas', 'repeat'],
-                'iconPdf'     => 'fa fa-repeat',
-                'className'   => 'text-danger'
-            ],
-            self::SATELLITE_DOWNTIME_CREATE => [
-                'translation' => __('Satellite downtime created'),
-                'category'    => self::CATEGORY_DOWNTIME,
-                'icon'        => ['fas', 'power-off'],
-                'iconPdf'     => 'fa fa-power-off',
-                'className'   => 'text-primary'
-            ],
-            self::SATELLITE_RECURRING_DOWNTIME_CREATE => [
-                'translation' => __('Recurring satellite downtime created'),
-                'category'    => self::CATEGORY_DOWNTIME,
-                'icon'        => ['fas', 'repeat'],
-                'iconPdf'     => 'fa fa-repeat',
-                'className'   => 'text-primary'
-            ],
-            self::SATELLITE_RECURRING_DOWNTIME_DELETE => [
-                'translation' => __('Recurring satellite downtime deleted'),
-                'category'    => self::CATEGORY_DOWNTIME,
-                'icon'        => ['fas', 'repeat'],
-                'iconPdf'     => 'fa fa-repeat',
-                'className'   => 'text-danger'
             ],
             self::HOST_ACK_CREATE         => [
                 'translation' => __('Host acknowledged'),
@@ -515,20 +409,11 @@ class EventlogTypes {
      */
     public static function getObjectTypeTranslations(): array {
         $objectTypes = [
-            'Host'      => __('Host'),
-            'Service'   => __('Service'),
-            'Hostgroup' => __('Host group'),
-            'Container' => __('Container'),
+            'Host'    => __('Host'),
+            'Service' => __('Service'),
         ];
-        if (Plugin::isLoaded('DistributeModule')) {
-            $objectTypes['Satellite'] = __('Satellite');
-        }
         $objectTypes['User'] = __('User');
         $objectTypes['System'] = __('System');
         return $objectTypes;
-    }
-
-    public static function exists(string $type): bool {
-        return isset(self::getDefinitions()[$type]);
     }
 }

@@ -33,7 +33,6 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use App\itnovum\openITCOCKPIT\Eventlog\ExternalCommandEventlogger;
 use App\Model\Table\ContainersTable;
 use App\Model\Table\HostgroupsTable;
 use App\Model\Table\HostsTable;
@@ -365,14 +364,6 @@ class SystemdowntimesController extends AppController {
                 }
 
                 $success = $SystemdowntimesTable->saveMany($Entities);
-
-                // ITC-3897: Log the recurring downtimes with the authenticated user in the event log
-                if ($success) {
-                    $Eventlogger = new ExternalCommandEventlogger($this->getUser(), 'systemdowntimes/addHostdowntime');
-                    foreach ($Entities as $Entity) {
-                        $Eventlogger->logRecurringDowntime(true, $Entity->toArray());
-                    }
-                }
             } else {
                 $offset = $UserTime->getUserTimeToServerOffset();
 
@@ -380,7 +371,6 @@ class SystemdowntimesController extends AppController {
                 $GearmanClient = new Gearman();
                 /** @var HostsTable $HostsTable */
                 $HostsTable = TableRegistry::getTableLocator()->get('Hosts');
-                $Eventlogger = new ExternalCommandEventlogger($this->getUser(), 'systemdowntimes/addHostdowntime');
 
                 foreach ($Entities as $Entity) {
                     $hostUuid = $HostsTable->getHostUuidById($Entity->get('object_id'));
@@ -403,18 +393,10 @@ class SystemdowntimesController extends AppController {
                         'end'          => $end - $offset,
                         'comment'      => $Entity->get('comment'),
                         'author'       => $Entity->get('author'),
+                        // ITC-3897: ExternalCommands in the Gearman worker logs the downtime with this user
+                        'user_id'      => $User->getId(),
                     ];
                     $GearmanClient->sendBackground('createHostDowntime', $payload);
-
-                    // ITC-3897: Log the downtime with the authenticated user in the event log
-                    $Eventlogger->logHostDowntimeCreate(
-                        (string)$hostUuid,
-                        (int)$payload['start'],
-                        (int)$payload['end'],
-                        (int)$payload['downtimetype'],
-                        (string)$payload['comment'],
-                        (string)$payload['author']
-                    );
                 }
             }
 
@@ -489,20 +471,11 @@ class SystemdowntimesController extends AppController {
                     $Entity->shiftFromTime($UserTime);
                 }
                 $success = $SystemdowntimesTable->saveMany($Entities);
-
-                // ITC-3897: Log the recurring downtimes with the authenticated user in the event log
-                if ($success) {
-                    $Eventlogger = new ExternalCommandEventlogger($this->getUser(), 'systemdowntimes/addHostgroupdowntime');
-                    foreach ($Entities as $Entity) {
-                        $Eventlogger->logRecurringDowntime(true, $Entity->toArray());
-                    }
-                }
             } else {
                 //Normal downtimes will be passed to the monitoring engine
                 $GearmanClient = new Gearman();
                 /** @var HostgroupsTable $HostgroupsTable */
                 $HostgroupsTable = TableRegistry::getTableLocator()->get('Hostgroups');
-                $Eventlogger = new ExternalCommandEventlogger($this->getUser(), 'systemdowntimes/addHostgroupdowntime');
 
                 $offset = $UserTime->getUserTimeToServerOffset();
 
@@ -526,20 +499,12 @@ class SystemdowntimesController extends AppController {
                         'start'         => $start - $offset,
                         'end'           => $end - $offset,
                         'comment'       => $Entity->get('comment'),
-                        'author'        => $Entity->get('author')
+                        'author'        => $Entity->get('author'),
+                        // ITC-3897: ExternalCommands in the Gearman worker logs one host downtime per host with this user
+                        'user_id'       => $User->getId(),
                     ];
 
                     $GearmanClient->sendBackground('createHostgroupDowntime', $payload);
-
-                    // ITC-3897: Log the downtime with the authenticated user in the event log
-                    $Eventlogger->logHostgroupDowntimeCreate(
-                        (int)$Entity->get('object_id'),
-                        (int)$payload['start'],
-                        (int)$payload['end'],
-                        (int)$payload['downtimetype'],
-                        (string)$payload['comment'],
-                        (string)$payload['author']
-                    );
                 }
             }
 
@@ -614,20 +579,11 @@ class SystemdowntimesController extends AppController {
                     $Entity->shiftFromTime($UserTime);
                 }
                 $success = $SystemdowntimesTable->saveMany($Entities);
-
-                // ITC-3897: Log the recurring downtimes with the authenticated user in the event log
-                if ($success) {
-                    $Eventlogger = new ExternalCommandEventlogger($this->getUser(), 'systemdowntimes/addServicedowntime');
-                    foreach ($Entities as $Entity) {
-                        $Eventlogger->logRecurringDowntime(true, $Entity->toArray());
-                    }
-                }
             } else {
                 //Normal downtimes will be passed to the monitoring engine
                 $GearmanClient = new Gearman();
                 /** @var ServicesTable $ServicesTable */
                 $ServicesTable = TableRegistry::getTableLocator()->get('Services');
-                $Eventlogger = new ExternalCommandEventlogger($this->getUser(), 'systemdowntimes/addServicedowntime');
 
                 $offset = $UserTime->getUserTimeToServerOffset();
 
@@ -655,20 +611,12 @@ class SystemdowntimesController extends AppController {
                         'start'       => $start - $offset,
                         'end'         => $end - $offset,
                         'comment'     => $Entity->get('comment'),
-                        'author'      => $Entity->get('author')
+                        'author'      => $Entity->get('author'),
+                        // ITC-3897: ExternalCommands in the Gearman worker logs the downtime with this user
+                        'user_id'     => $User->getId(),
                     ];
 
                     $GearmanClient->sendBackground('createServiceDowntime', $payload);
-
-                    // ITC-3897: Log the downtime with the authenticated user in the event log
-                    $Eventlogger->logServiceDowntimeCreate(
-                        (string)$hostUuid,
-                        (string)$serviceUuid,
-                        (int)$payload['start'],
-                        (int)$payload['end'],
-                        (string)$payload['comment'],
-                        (string)$payload['author']
-                    );
                 }
             }
 
@@ -749,14 +697,6 @@ class SystemdowntimesController extends AppController {
                 }
 
                 $success = $SystemdowntimesTable->saveMany($Entities);
-
-                // ITC-3897: Log the recurring downtimes with the authenticated user in the event log
-                if ($success) {
-                    $Eventlogger = new ExternalCommandEventlogger($this->getUser(), 'systemdowntimes/addContainerdowntime');
-                    foreach ($Entities as $Entity) {
-                        $Eventlogger->logRecurringDowntime(true, $Entity->toArray());
-                    }
-                }
             } else {
                 //Normal downtimes will be passed to the monitoring engine
                 $GearmanClient = new Gearman();
@@ -764,7 +704,6 @@ class SystemdowntimesController extends AppController {
                 $ContainersTable = TableRegistry::getTableLocator()->get('Containers');
                 /** @var HostsTable $HostsTable */
                 $HostsTable = TableRegistry::getTableLocator()->get('Hosts');
-                $Eventlogger = new ExternalCommandEventlogger($this->getUser(), 'systemdowntimes/addContainerdowntime');
 
                 $offset = $UserTime->getUserTimeToServerOffset();
 
@@ -814,21 +753,11 @@ class SystemdowntimesController extends AppController {
                                 'end'          => $end - $offset,
                                 'comment'      => $Entity->get('comment'),
                                 'author'       => $Entity->get('author'),
+                                // ITC-3897: ExternalCommands in the Gearman worker logs the host downtime with this user
+                                'user_id'      => $User->getId(),
                             ];
                             $GearmanClient->sendBackground('createHostDowntime', $payload);
                         }
-
-                        // ITC-3897: One event for the container, not for every host
-                        $Eventlogger->logContainerDowntimeCreate(
-                            $containerId,
-                            $Entity->get('is_recursive') == 1,
-                            count($hosts),
-                            (int)($start - $offset),
-                            (int)($end - $offset),
-                            (int)$Entity->get('downtimetype_id'),
-                            (string)$Entity->get('comment'),
-                            (string)$Entity->get('author')
-                        );
                     }
                 }
             }
@@ -855,10 +784,6 @@ class SystemdowntimesController extends AppController {
 
         $systemdowntime = $SystemdowntimesTable->get($id);
         if ($SystemdowntimesTable->delete($systemdowntime)) {
-            // ITC-3897: Log the deletion with the authenticated user in the event log
-            $Eventlogger = new ExternalCommandEventlogger($this->getUser(), 'systemdowntimes/delete');
-            $Eventlogger->logRecurringDowntime(false, $systemdowntime->toArray());
-
             $this->set('success', true);
             $this->set('message', __('Systemdowntime successfully deleted'));
             $this->viewBuilder()->setOption('serialize', ['success', 'message']);

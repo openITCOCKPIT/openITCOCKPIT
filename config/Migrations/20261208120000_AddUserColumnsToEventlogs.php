@@ -29,11 +29,10 @@ use Migrations\BaseMigration;
 
 /**
  * ITC-3897
- * Adds the user who triggered an event (user_id) plus a snapshot of the user's name and email
- * to the eventlogs table, so that events can be filtered by user even if the user got deleted later.
+ * Adds the user who triggered an event (user_id) to the eventlogs table.
+ * Name and email of the user are read from the users table when the event log is shown.
  *
- * Existing user events (login, user_delete, user_password_change) get migrated:
- *  user_id = object_id, user_name = name, user_email = data.user_email
+ * Existing user events (login, user_delete, user_password_change) get migrated: user_id = object_id
  */
 class AddUserColumnsToEventlogs extends BaseMigration {
 
@@ -53,21 +52,7 @@ class AddUserColumnsToEventlogs extends BaseMigration {
                     'null'    => true,
                     'after'   => 'object_id',
                 ])
-                ->addColumn('user_name', 'string', [
-                    'default' => null,
-                    'limit'   => 255,
-                    'null'    => true,
-                    'after'   => 'user_id',
-                ])
-                ->addColumn('user_email', 'string', [
-                    'default' => null,
-                    'limit'   => 255,
-                    'null'    => true,
-                    'after'   => 'user_name',
-                ])
                 ->addIndex(['user_id'])
-                ->addIndex(['user_name'])
-                ->addIndex(['user_email'])
                 ->addIndex(['type', 'created'])
                 ->addIndex(['model', 'object_id'])
                 ->update();
@@ -85,48 +70,25 @@ class AddUserColumnsToEventlogs extends BaseMigration {
         if ($table->hasColumn('user_id')) {
             $table
                 ->removeIndex(['user_id'])
-                ->removeIndex(['user_name'])
-                ->removeIndex(['user_email'])
                 ->removeIndex(['type', 'created'])
                 ->removeIndex(['model', 'object_id'])
                 ->removeColumn('user_id')
-                ->removeColumn('user_name')
-                ->removeColumn('user_email')
                 ->update();
         }
     }
 
     /**
      * For the existing user events the affected user is also the user of the event.
-     * The email is read via json_decode, so this does not depend on the JSON functions of MySQL / MariaDB.
      */
     private function migrateExistingUserEvents(): void {
-        $rows = $this->getQueryBuilder('select')
-            ->select(['id', 'object_id', 'name', 'data'])
-            ->from('eventlogs')
+        $query = $this->getUpdateBuilder();
+        $query
+            ->update('eventlogs')
+            ->set('user_id', $query->identifier('object_id'))
             ->where([
                 'type IN'    => self::USER_EVENT_TYPES,
                 'user_id IS' => null,
             ])
-            ->execute()
-            ->fetchAll('assoc');
-
-        foreach ($rows as $row) {
-            $email = null;
-            $data = json_decode((string)$row['data'], true);
-            if (is_array($data) && !empty($data['user_email']) && is_string($data['user_email'])) {
-                $email = mb_substr($data['user_email'], 0, 255);
-            }
-
-            $this->getUpdateBuilder()
-                ->update('eventlogs')
-                ->set([
-                    'user_id'    => (int)$row['object_id'],
-                    'user_name'  => mb_substr((string)$row['name'], 0, 255),
-                    'user_email' => $email,
-                ])
-                ->where(['id' => $row['id']])
-                ->execute();
-        }
+            ->execute();
     }
 }

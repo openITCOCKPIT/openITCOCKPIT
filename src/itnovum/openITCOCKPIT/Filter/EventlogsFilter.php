@@ -35,12 +35,11 @@ class EventlogsFilter extends Filter {
      */
     public function indexFilter() {
         $filters = [
-            // ITC-3897: name = object, user_name / user_email = user who triggered the event.
+            // ITC-3897: name = object, user_name = user who triggered the event.
             // getEventlogIndex() turns these into WHERE conditions on the current and the stored values.
             'like'   => [
                 'name',
                 'user_name',
-                'user_email',
             ],
             'equals' => [
                 'Eventlogs.model',

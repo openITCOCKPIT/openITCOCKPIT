@@ -62,10 +62,8 @@ class EventlogsController extends AppController {
 
         $logTypes = $this->getRequestedLogTypes();
 
-        $all_events = [];
-        if (!empty($logTypes)) {
-            $all_events = $EventlogsTable->getEventlogIndex($EventlogsFilter, $logTypes, $PaginateOMat, $MY_RIGHTS, false);
-        }
+        // All known event types as base, filter[Eventlogs.type] (EventlogsFilter) narrows it down to the selection
+        $all_events = $EventlogsTable->getEventlogIndex($EventlogsFilter, EventlogTypes::getTypes(), $PaginateOMat, $MY_RIGHTS, false);
 
         foreach ($all_events as $index => $event) {
             $changeTimestamp = $event['created']->getTimestamp();
@@ -142,12 +140,8 @@ class EventlogsController extends AppController {
             $MY_RIGHTS = [];
         }
 
-        $logTypes = $this->getRequestedLogTypes();
-
-        $all_events = [];
-        if (!empty($logTypes)) {
-            $all_events = $EventlogsTable->getEventlogIndex($EventlogsFilter, $logTypes, null, $MY_RIGHTS, false);
-        }
+        // All known event types as base, filter[Eventlogs.type] (EventlogsFilter) narrows it down to the selection
+        $all_events = $EventlogsTable->getEventlogIndex($EventlogsFilter, EventlogTypes::getTypes(), null, $MY_RIGHTS, false);
 
         $User = new User($this->getUser());
         $UserTime = $User->getUserTime();
@@ -167,7 +161,6 @@ class EventlogsController extends AppController {
         $typeIconClasses = $this->getTypeIconClasses();
 
         $this->set('all_events', $all_events);
-        $this->set('logTypes', $logTypes);
         $this->set('typeTranslations', $typeTranslations);
         $this->set('typeIconClasses', $typeIconClasses);
 
@@ -192,12 +185,8 @@ class EventlogsController extends AppController {
             $MY_RIGHTS = [];
         }
 
-        $logTypes = $this->getRequestedLogTypes();
-
-        $events = [];
-        if (!empty($logTypes)) {
-            $events = $EventlogsTable->getEventlogIndex($EventlogsFilter, $logTypes, null, $MY_RIGHTS, false);
-        }
+        // All known event types as base, filter[Eventlogs.type] (EventlogsFilter) narrows it down to the selection
+        $events = $EventlogsTable->getEventlogIndex($EventlogsFilter, EventlogTypes::getTypes(), null, $MY_RIGHTS, false);
 
         $User = new User($this->getUser());
         $UserTime = $User->getUserTime();
@@ -214,29 +203,23 @@ class EventlogsController extends AppController {
                 $events[$index]['data'] = $dataJson;
             }
 
+            // ITC-3897: Same columns as the index and the PDF. User = who triggered the event, empty if the user got deleted
             $all_events[$index] = [
                 $typeTranslations[$event['type']],
-                $event['name']
+                $event['name'],
+                $event['user_name'],
+                $event['user_email'],
+                $events[$index]['time'],
             ];
-
-            if (in_array('login', $logTypes) || in_array('user_delete', $logTypes) || in_array('user_password_change', $logTypes)) {
-                // Current email if the user still exists, otherwise the snapshot from the eventlogs table (ITC-3897)
-                $all_events[$index][] = $event['user_email'];
-            }
-            $all_events[$index][] = $events[$index]['time'];
-
         }
 
         $header = [
             'event_type',
+            'object_name',
+            'user_name',
+            'user_email',
+            'time',
         ];
-
-        if (in_array('login', $logTypes) || in_array('user_delete', $logTypes) || in_array('user_password_change', $logTypes)) {
-            $header[] = 'name';
-            $header[] = 'user_email';
-        }
-
-        $header[] = 'time';
 
         $this->set('data', $all_events);
 
@@ -254,13 +237,14 @@ class EventlogsController extends AppController {
 
     /**
      * ITC-3897
-     * Requested event types (types[]). Unknown types are ignored.
-     * Nothing requested = all event types.
+     * Selected event types (filter[Eventlogs.type][]), nothing selected = all event types.
+     * Only returned as logTypes by index() (API response as before). Filtering is done by EventlogsFilter::indexFilter().
      *
      * @return string[]
      */
     private function getRequestedLogTypes(): array {
-        $logTypes = $this->request->getQuery('types', []);
+        $filter = $this->request->getQuery('filter', []);
+        $logTypes = is_array($filter) ? ($filter['Eventlogs.type'] ?? []) : [];
         if (!is_array($logTypes)) {
             $logTypes = [$logTypes];
         }
@@ -269,9 +253,7 @@ class EventlogsController extends AppController {
             return EventlogTypes::getTypes();
         }
 
-        $logTypes = array_filter(array_map('strval', $logTypes), [EventlogTypes::class, 'exists']);
-
-        return array_values(array_unique($logTypes));
+        return array_values(array_map('strval', $logTypes));
     }
 
     private function getTypeTranslations() {

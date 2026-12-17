@@ -75,7 +75,9 @@ class AcknowledgeController extends AppController {
                 'author'     => $data['user_name'],
                 'comment'    => __('Issue got acknowledged by {0} via Mattermost.', $data['user_name']),
             ],
-            'satelliteId' => null
+            'satelliteId' => null,
+            // ITC-3897: ExternalCommands in the Gearman worker logs the command with the user of the API key
+            'user_id'     => (int)$this->getUser()->get('id')
         ]);
 
         //Update Mattermost message
@@ -135,7 +137,9 @@ class AcknowledgeController extends AppController {
                 'author'      => $data['user_name'],
                 'comment'     => __('Issue got acknowledged by {0} via Mattermost.', $data['user_name']),
             ],
-            'satelliteId' => null
+            'satelliteId' => null,
+            // ITC-3897: ExternalCommands in the Gearman worker logs the command with the user of the API key
+            'user_id'     => (int)$this->getUser()->get('id')
         ]);
 
         //Update Mattermost message

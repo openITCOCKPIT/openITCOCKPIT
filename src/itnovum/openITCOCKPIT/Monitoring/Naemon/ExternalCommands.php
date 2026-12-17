@@ -26,6 +26,7 @@
 namespace App\itnovum\openITCOCKPIT\Monitoring\Naemon;
 
 
+use App\itnovum\openITCOCKPIT\Eventlog\ExternalCommandEventlogger;
 use App\Model\Entity\Service;
 use App\Model\Table\HostgroupsTable;
 use App\Model\Table\HostsTable;
@@ -47,10 +48,66 @@ class ExternalCommands {
      */
     private $gearmanConfig;
 
-    public function __construct() {
+    /**
+     * ITC-3897: Only set if a user id was passed. Without a user (e.g. cronjobs) nothing gets logged.
+     *
+     * @var ExternalCommandEventlogger|null
+     */
+    private ?ExternalCommandEventlogger $Eventlogger = null;
+
+    /**
+     * ITC-3897: Disabled while a method calls another method of this class (e.g. setHostAck() for host and services
+     * calls setServiceAck()), so only the method called by the user gets logged.
+     *
+     * @var bool
+     */
+    private bool $eventlogEnabled = true;
+
+    /**
+     * @param int|null $userId ITC-3897: User who executes the commands. If null, nothing gets logged in the event log.
+     */
+    public function __construct(?int $userId = null) {
         Configure::load('gearman');
         $this->gearmanConfig = Configure::read('gearman');
 
+        if ($userId !== null) {
+            $this->Eventlogger = ExternalCommandEventlogger::forUserId($userId);
+        }
+    }
+
+    /**
+     * ITC-3897: Writes an event log entry, if a user was passed to the constructor.
+     * Logging must never prevent the execution of a command, so all errors are only logged.
+     *
+     * @param callable $callback Gets the ExternalCommandEventlogger as parameter
+     * @return void
+     */
+    private function eventlog(callable $callback): void {
+        if ($this->Eventlogger === null || $this->eventlogEnabled === false) {
+            return;
+        }
+
+        try {
+            $callback($this->Eventlogger);
+        } catch (\Throwable $e) {
+            Log::error(sprintf('ExternalCommands: Could not write event log: %s in %s:%d', $e->getMessage(), $e->getFile(), $e->getLine()));
+        }
+    }
+
+    /**
+     * ITC-3897: Runs the callback without writing event log entries, e.g. for internal calls of other methods.
+     *
+     * @param callable $callback
+     * @return mixed Return value of the callback
+     */
+    private function withoutEventlog(callable $callback): mixed {
+        $previous = $this->eventlogEnabled;
+        $this->eventlogEnabled = false;
+        try {
+            return $callback();
+        } finally {
+            $this->eventlogEnabled = $previous;
+        }
     }
 
     /**
@@ -123,6 +180,11 @@ class ExternalCommands {
                 }
             }
         }
+
+        $this->eventlog(function (ExternalCommandEventlogger $Eventlogger) use ($options) {
+            $Eventlogger->logHostReschedule((string)$options['uuid'], (string)$options['type']);
+        });
+
         return true;
     }
 
@@ -207,6 +269,17 @@ class ExternalCommands {
             ];
             $this->toQueue($payload, $options['satellite_id']);
         }
+
+        $this->eventlog(function (ExternalCommandEventlogger $Eventlogger) use ($options) {
+            $Eventlogger->logHostPassiveResult(
+                (string)$options['uuid'],
+                (int)$options['state'],
+                (string)$options['comment'],
+                $options['forceHardstate'] === 1,
+                $options['repetitions']
+            );
+        });
+
         return true;
     }
 
@@ -295,6 +368,18 @@ class ExternalCommands {
             ];
             $this->toQueue($payload, $options['satellite_id']);
         }
+
+        $this->eventlog(function (ExternalCommandEventlogger $Eventlogger) use ($options) {
+            $Eventlogger->logServicePassiveResult(
+                (string)$options['hostUuid'],
+                (string)$options['serviceUuid'],
+                (int)$options['state'],
+                (string)$options['comment'],
+                $options['forceHardstate'] === 1,
+                $options['repetitions']
+            );
+        });
+
         return true;
     }
 
@@ -313,20 +398,17 @@ class ExternalCommands {
 
         $options['condition'] = (int)$options['condition'];
 
-        if ($options['condition'] === 1) {
-            $payload = [
-                'Command' => 'raw',
-                'Data'    => sprintf('ENABLE_HOST_FLAP_DETECTION;%s', $options['uuid'])
-            ];
-            $this->toQueue($payload, 0);
-            return true;
-        }
-
+        $enable = $options['condition'] === 1;
         $payload = [
             'Command' => 'raw',
-            'Data'    => sprintf('DISABLE_HOST_FLAP_DETECTION;%s', $options['uuid'])
+            'Data'    => sprintf('%s_HOST_FLAP_DETECTION;%s', $enable ? 'ENABLE' : 'DISABLE', $options['uuid'])
         ];
         $this->toQueue($payload, 0);
+
+        $this->eventlog(function (ExternalCommandEventlogger $Eventlogger) use ($options, $enable) {
+            $Eventlogger->logHostFlapDetection($enable, (string)$options['uuid']);
+        });
+
         return true;
     }
 
@@ -345,20 +427,17 @@ class ExternalCommands {
 
         $options['condition'] = (int)$options['condition'];
 
-        if ($options['condition'] === 1) {
-            $payload = [
-                'Command' => 'raw',
-                'Data'    => sprintf('ENABLE_SVC_FLAP_DETECTION;%s;%s', $options['hostUuid'], $options['serviceUuid'])
-            ];
-            $this->toQueue($payload, 0);
-            return true;
-        }
-
+        $enable = $options['condition'] === 1;
         $payload = [
             'Command' => 'raw',
-            'Data'    => sprintf('DISABLE_SVC_FLAP_DETECTION;%s;%s', $options['hostUuid'], $options['serviceUuid'])
+            'Data'    => sprintf('%s_SVC_FLAP_DETECTION;%s;%s', $enable ? 'ENABLE' : 'DISABLE', $options['hostUuid'], $options['serviceUuid'])
         ];
         $this->toQueue($payload, 0);
+
+        $this->eventlog(function (ExternalCommandEventlogger $Eventlogger) use ($options, $enable) {
+            $Eventlogger->logServiceFlapDetection($enable, (string)$options['hostUuid'], (string)$options['serviceUuid']);
+        });
+
         return true;
     }
 
@@ -398,6 +477,11 @@ class ExternalCommands {
             ];
             $this->toQueue($payload, $options['satellite_id']);
         }
+
+        $this->eventlog(function (ExternalCommandEventlogger $Eventlogger) use ($options) {
+            $Eventlogger->logServiceReschedule((string)$options['hostUuid'], (string)$options['serviceUuid']);
+        });
+
         return true;
     }
 
@@ -427,6 +511,11 @@ class ExternalCommands {
             )
         ];
         $this->toQueue($payload, 0);
+
+        $this->eventlog(function (ExternalCommandEventlogger $Eventlogger) use ($options, $type) {
+            $Eventlogger->logHostCustomNotification((string)$options['hostUuid'], $type, (string)$options['comment'], (string)$options['author']);
+        });
+
         return true;
     }
 
@@ -458,6 +547,11 @@ class ExternalCommands {
             )
         ];
         $this->toQueue($payload, 0);
+
+        $this->eventlog(function (ExternalCommandEventlogger $Eventlogger) use ($options, $type) {
+            $Eventlogger->logServiceCustomNotification((string)$options['hostUuid'], (string)$options['serviceUuid'], $type, (string)$options['comment'], (string)$options['author']);
+        });
+
         return true;
     }
 
@@ -522,6 +616,18 @@ class ExternalCommands {
             $this->toQueue($payload, $options['satellite_id']);
         }
 
+        // One event for the host, also for hostAndServices (data.type). The service acks below are not logged separately.
+        $this->eventlog(function (ExternalCommandEventlogger $Eventlogger) use ($options, $notify) {
+            $Eventlogger->logHostAckCreate(
+                (string)$options['hostUuid'],
+                (string)$options['type'],
+                (string)$options['comment'],
+                (string)$options['author'],
+                (int)$options['sticky'] > 0,
+                $notify === 1
+            );
+        });
+
 
         if ($options['type'] == 'hostAndServices') {
             //Set ACK for host + services
@@ -552,15 +658,17 @@ class ExternalCommands {
                 foreach ($serviceUuids as $serviceUuid) {
                     if (isset($servicestatus[$serviceUuid]['Servicestatus']['current_state'])) {
                         if ($servicestatus[$serviceUuid]['Servicestatus']['current_state'] > 0) {
-                            $this->setServiceAck([
-                                'hostUuid'     => $options['hostUuid'],
-                                'serviceUuid'  => $serviceUuid,
-                                'author'       => $options['author'],
-                                'comment'      => $options['comment'],
-                                'sticky'       => $options['sticky'],
-                                'notify'       => (bool)$notify,
-                                'satellite_id' => $options['satellite_id']
-                            ]);
+                            $this->withoutEventlog(function () use ($options, $serviceUuid, $notify) {
+                                $this->setServiceAck([
+                                    'hostUuid'     => $options['hostUuid'],
+                                    'serviceUuid'  => $serviceUuid,
+                                    'author'       => $options['author'],
+                                    'comment'      => $options['comment'],
+                                    'sticky'       => $options['sticky'],
+                                    'notify'       => (bool)$notify,
+                                    'satellite_id' => $options['satellite_id']
+                                ]);
+                            });
                         }
                     }
                 }
@@ -625,6 +733,17 @@ class ExternalCommands {
             //Also set Service Ack on the Satellite system
             $this->toQueue($payload, $options['satellite_id']);
         }
+
+        $this->eventlog(function (ExternalCommandEventlogger $Eventlogger) use ($options, $notify) {
+            $Eventlogger->logServiceAckCreate(
+                (string)$options['hostUuid'],
+                (string)$options['serviceUuid'],
+                (string)$options['comment'],
+                (string)$options['author'],
+                (int)$options['sticky'] > 0,
+                $notify === 1
+            );
+        });
 
         return true;
     }
@@ -783,7 +902,23 @@ class ExternalCommands {
                     $this->toQueue($payload, $options['satellite_id']);
                 }
                 break;
+
+            default:
+                // Unknown downtime type, nothing was sent
+                return true;
         }
+
+        $this->eventlog(function (ExternalCommandEventlogger $Eventlogger) use ($options) {
+            $Eventlogger->logHostDowntimeCreate(
+                (string)$options['hostUuid'],
+                (int)$options['start'],
+                (int)$options['end'],
+                (int)$options['downtimetype'],
+                (string)$options['comment'],
+                (string)$options['author']
+            );
+        });
+
         return true;
     }
 
@@ -881,6 +1016,18 @@ class ExternalCommands {
             //Also set Service downtime on the Satellite system
             $this->toQueue($payload, $options['satellite_id']);
         }
+
+        $this->eventlog(function (ExternalCommandEventlogger $Eventlogger) use ($options) {
+            $Eventlogger->logServiceDowntimeCreate(
+                (string)$options['hostUuid'],
+                (string)$options['serviceUuid'],
+                (int)$options['start'],
+                (int)$options['end'],
+                (string)$options['comment'],
+                (string)$options['author']
+            );
+        });
+
         return true;
     }
 
@@ -975,6 +1122,11 @@ class ExternalCommands {
             ];
             $this->toQueue($payload, 0);
         }
+
+        $this->eventlog(function (ExternalCommandEventlogger $Eventlogger) use ($options) {
+            $Eventlogger->logHostNotifications(false, (string)$options['uuid'], (string)$options['type']);
+        });
+
         return true;
     }
 
@@ -1009,6 +1161,11 @@ class ExternalCommands {
             $this->toQueue($payload, 0);
 
         }
+
+        $this->eventlog(function (ExternalCommandEventlogger $Eventlogger) use ($options) {
+            $Eventlogger->logHostNotifications(true, (string)$options['uuid'], (string)$options['type']);
+        });
+
         return true;
     }
 
@@ -1031,6 +1188,11 @@ class ExternalCommands {
             )
         ];
         $this->toQueue($payload, 0);
+
+        $this->eventlog(function (ExternalCommandEventlogger $Eventlogger) use ($options) {
+            $Eventlogger->logServiceNotifications(false, (string)$options['hostUuid'], (string)$options['serviceUuid']);
+        });
+
         return true;
     }
 
@@ -1053,6 +1215,11 @@ class ExternalCommands {
             )
         ];
         $this->toQueue($payload, 0);
+
+        $this->eventlog(function (ExternalCommandEventlogger $Eventlogger) use ($options) {
+            $Eventlogger->logServiceNotifications(true, (string)$options['hostUuid'], (string)$options['serviceUuid']);
+        });
+
         return true;
     }
 
@@ -1086,6 +1253,12 @@ class ExternalCommands {
                 // Delete downtime on the satellite system
                 $this->toQueue($payload, $satellite_id);
             }
+
+            // ITC-3897: Every deleted downtime is its own event. Service downtimes deleted together with the host
+            // downtime are queued as separate jobs (deleteServiceDowntime) and get logged there.
+            $this->eventlog(function (ExternalCommandEventlogger $Eventlogger) use ($hostUuid, $downtime) {
+                $Eventlogger->logHostDowntimeDelete($hostUuid, $downtime);
+            });
         }
     }
 
@@ -1121,6 +1294,10 @@ class ExternalCommands {
                 // Delete downtime on the satellite system
                 $this->toQueue($payload, $satellite_id);
             }
+
+            $this->eventlog(function (ExternalCommandEventlogger $Eventlogger) use ($hostUuid, $serviceUuid, $downtime) {
+                $Eventlogger->logServiceDowntimeDelete($hostUuid, $serviceUuid, $downtime);
+            });
         }
     }
 
@@ -1151,6 +1328,12 @@ class ExternalCommands {
                 return false;
             }
         }
+
+        // ITC-3897: Log before the command is sent, because for deletions the current acknowledgement or downtime
+        // is read from the status. Only if a user id was passed (e.g. via the Gearman payload of CmdController::submit).
+        $this->eventlog(function (ExternalCommandEventlogger $Eventlogger) use ($command) {
+            $Eventlogger->logSubmitCommand((string)$command['command'], $command['parameters']);
+        });
 
         //Is this a command we also need to transfer to the satellite system?
 
@@ -1452,6 +1635,11 @@ class ExternalCommands {
      * @param int $satellite_id
      */
     public function deleteHostAcknowledgement(string $hostUuid, int $satellite_id) {
+        // ITC-3897: Before sending, the acknowledgement to delete is read from the current status
+        $this->eventlog(function (ExternalCommandEventlogger $Eventlogger) use ($hostUuid) {
+            $Eventlogger->logSubmitCommand('REMOVE_HOST_ACKNOWLEDGEMENT', ['hostUuid' => $hostUuid]);
+        });
+
         //REMOVE_HOST_ACKNOWLEDGEMENT
         $payload = [
             'Command' => 'raw',
@@ -1475,6 +1663,11 @@ class ExternalCommands {
      * @param int $satellite_id
      */
     public function deleteServiceAcknowledgement(string $hostUuid, string $serviceUuid, int $satellite_id) {
+        // ITC-3897: Before sending, the acknowledgement to delete is read from the current status
+        $this->eventlog(function (ExternalCommandEventlogger $Eventlogger) use ($hostUuid, $serviceUuid) {
+            $Eventlogger->logSubmitCommand('REMOVE_SVC_ACKNOWLEDGEMENT', ['hostUuid' => $hostUuid, 'serviceUuid' => $serviceUuid]);
+        });
+
         //REMOVE_SVC_ACKNOWLEDGEMENT
         $payload = [
             'Command' => 'raw',

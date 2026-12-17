@@ -33,7 +33,6 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use App\itnovum\openITCOCKPIT\Eventlog\ExternalCommandEventlogger;
 use App\Lib\Exceptions\MissingDbBackendException;
 use App\Model\Entity\Host;
 use App\Model\Entity\Service;
@@ -220,27 +219,14 @@ class AcknowledgementsController extends AppController {
                 return;
             }
 
-            // ITC-3897: Remember the acknowledgement for the event log before it gets deleted
-            $acknowledgement = [];
-            try {
-                $AcknowledgementServicesTable = $this->DbBackend->getAcknowledgementServicesTable();
-                $AcknowledgementService = $AcknowledgementServicesTable->byServiceUuid($service->uuid);
-                if (!empty($AcknowledgementService)) {
-                    $acknowledgement = $AcknowledgementService->toArray();
-                }
-            } catch (\Throwable $e) {
-                // Logging must never prevent the deletion
-            }
-
             //Delete service acknowledgement
             $GearmanClient->sendBackground('deleteServiceAcknowledgement', [
                 'hostUuid'     => $service->host->uuid,
                 'serviceUuid'  => $service->uuid,
-                'satellite_id' => $service->host->satellite_id
+                'satellite_id' => $service->host->satellite_id,
+                // ITC-3897: ExternalCommands in the Gearman worker logs the deletion with this user
+                'user_id'      => (int)$this->getUser()->get('id')
             ]);
-
-            $Eventlogger = new ExternalCommandEventlogger($this->getUser(), 'acknowledgements/delete');
-            $Eventlogger->logServiceAckDelete($service->host->uuid, $service->uuid, $acknowledgement);
 
             $this->set('success', true);
             $this->set('message', __('Successfully'));
@@ -264,25 +250,12 @@ class AcknowledgementsController extends AppController {
             return;
         }
 
-        // ITC-3897: Remember the acknowledgement for the event log before it gets deleted
-        $acknowledgement = [];
-        try {
-            $AcknowledgementHostsTable = $this->DbBackend->getAcknowledgementHostsTable();
-            $AcknowledgementHost = $AcknowledgementHostsTable->byHostUuid($host->uuid);
-            if (!empty($AcknowledgementHost)) {
-                $acknowledgement = $AcknowledgementHost->toArray();
-            }
-        } catch (\Throwable $e) {
-            // Logging must never prevent the deletion
-        }
-
         $GearmanClient->sendBackground('deleteHostAcknowledgement', [
             'hostUuid'     => $host->uuid,
-            'satellite_id' => $host->satellite_id
+            'satellite_id' => $host->satellite_id,
+            // ITC-3897: ExternalCommands in the Gearman worker logs the deletion with this user
+            'user_id'      => (int)$this->getUser()->get('id')
         ]);
-
-        $Eventlogger = new ExternalCommandEventlogger($this->getUser(), 'acknowledgements/delete');
-        $Eventlogger->logHostAckDelete($host->uuid, $acknowledgement);
 
         $this->set('success', true);
         $this->set('message', __('Successfully'));

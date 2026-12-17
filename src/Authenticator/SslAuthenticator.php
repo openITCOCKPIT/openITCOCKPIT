@@ -78,7 +78,7 @@ class SslAuthenticator extends AbstractAuthenticator {
 
                 $loginData = $EventlogsTable->createDataJsonForUser($userFromDb->get('email'));
                 $fullName = $userFromDb->get('firstname') . ' ' . $userFromDb->get('lastname');
-                $EventlogsTable->saveNewEntity('login', 'User', $userFromDb->id, $fullName, $loginData, $containerIds, (int)$userFromDb->id, $fullName, $userFromDb->get('email'));
+                $EventlogsTable->saveNewEntity('login', 'User', $userFromDb->id, $fullName, $loginData, $containerIds, (int)$userFromDb->id);
             }
 
         }

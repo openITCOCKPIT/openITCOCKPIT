@@ -206,7 +206,7 @@ class ProfileController extends AppController {
 
         $eventlogData = $EventlogsTable->createDataJsonForUser($user->get('email'));
         $fullName = $user->get('firstname') . ' ' . $user->get('lastname');
-        $EventlogsTable->saveNewEntity('user_password_change', 'User', $user->id, $fullName, $eventlogData, $containerIds, (int)$user->id, $fullName, $user->get('email'));
+        $EventlogsTable->saveNewEntity('user_password_change', 'User', $user->id, $fullName, $eventlogData, $containerIds, (int)$user->id);
 
         $session = $this->request->getSession();
         $session->write('Auth', $UsersTable->get($User->getId()));

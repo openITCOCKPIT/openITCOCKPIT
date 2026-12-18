@@ -28,10 +28,6 @@ declare(strict_types=1);
 namespace GrafanaModule\Model\Table;
 
 use Cake\Datasource\EntityInterface;
-use Cake\Datasource\Exception\RecordNotFoundException;
-use Cake\ORM\Behavior\TimestampBehavior;
-use Cake\ORM\Query;
-use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
 use GrafanaModule\Model\Entity\GrafanaConfigurationHostgroupMembership;

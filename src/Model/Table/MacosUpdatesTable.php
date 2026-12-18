@@ -30,7 +30,6 @@ namespace App\Model\Table;
 use App\Lib\Traits\PaginationAndScrollIndexTrait;
 use Cake\Database\Expression\QueryExpression;
 use Cake\Log\Log;
-use Cake\ORM\Query;
 use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\Table;
 use Cake\ORM\TableRegistry;
@@ -142,7 +141,7 @@ class MacosUpdatesTable extends Table {
     public function deleteUnusedUpdates() {
         $query = $this->deleteQuery();
         $query->delete('macos_updates')
-            ->where(function (QueryExpression $exp, Query\DeleteQuery $query) {
+            ->where(function (QueryExpression $exp) {
                 return $exp->notExists(
                     $this->find()
                         ->select(1)

@@ -29,6 +29,7 @@ namespace App\Model\Table;
 
 use App\itnovum\openITCOCKPIT\Filter\EventlogsFilter;
 use App\Lib\Traits\PaginationAndScrollIndexTrait;
+use Cake\Database\Expression\QueryExpression;
 use Cake\Log\Log;
 use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\Table;
@@ -81,8 +82,10 @@ class EventlogsTable extends Table {
             'joinTable' => 'eventlogs_to_containers'
         ]);
 
+        // ITC-3897: user who triggered the event. No foreign key, the user may get deleted later.
         $this->belongsTo('Users', [
-            'foreignKey' => 'object_id'
+            'foreignKey' => 'user_id',
+            'joinType'   => 'LEFT'
         ]);
 
     }
@@ -106,10 +109,15 @@ class EventlogsTable extends Table {
             ->requirePresence('model', 'create')
             ->notEmptyString('model');
 
+        // object_id = 0 is allowed for model = System (instance wide commands)
         $validator
             ->integer('object_id')
             ->requirePresence('object_id', 'create')
             ->notEmptyString('object_id');
+
+        $validator
+            ->integer('user_id')
+            ->allowEmptyString('user_id');
 
         $validator
             ->scalar('name')
@@ -131,9 +139,10 @@ class EventlogsTable extends Table {
      * @param PaginateOMat|null $PaginateOMat
      * @param array $MY_RIGHTS
      * @param bool $enableHydration
+     * @param array $conditions
      * @return array
      */
-    public function getEventlogIndex(EventlogsFilter $EventlogsFilter, $logTypes, $PaginateOMat = null, $MY_RIGHTS = [], $enableHydration = true) {
+    public function getEventlogIndex(EventlogsFilter $EventlogsFilter, $logTypes, $PaginateOMat = null, $MY_RIGHTS = [], $enableHydration = true, array $conditions = []) {
 
         if (!is_array($logTypes)) {
             $logTypes = [$logTypes];
@@ -146,8 +155,13 @@ class EventlogsTable extends Table {
             'model',
             'type',
             'object_id',
-            'name'       => $query->expr('IF(Users.email IS NULL, Eventlogs.name, CONCAT(Users.firstname, " ", Users.lastname))'),
-            'user_email' => $query->expr('IF(Users.email IS NOT NULL, Users.email, NULL)'),
+            'user_id',
+            // For user events the object is the user itself, so show the current name if the user still exists
+            'name'        => $query->expr('IF(Eventlogs.model = "User" AND Users.id IS NOT NULL, CONCAT(Users.firstname, " ", Users.lastname), Eventlogs.name)'),
+            // User who triggered the event, read from the users table (empty if the user got deleted)
+            'user_name'   => $query->expr('IF(Users.id IS NOT NULL, CONCAT(Users.firstname, " ", Users.lastname), NULL)'),
+            'user_email'  => 'Users.email',
+            'user_exists' => $query->expr('IF(Users.id IS NOT NULL, 1, 0)'),
             'data',
             'created'
         ])->contain(['Containers', 'Users']);
@@ -165,14 +179,34 @@ class EventlogsTable extends Table {
             ->enableHydration($enableHydration);
 
         $where = $EventlogsFilter->indexFilter();
-        $having = [];
+
+        // ITC-3897: Filter on the current values (user still exists) and on the values stored with the event,
+        // so events of deleted or renamed users are found as well. Plain WHERE instead of HAVING on the computed columns.
+        $currentUserName = $query->func()->concat([
+            'Users.firstname' => 'identifier',
+            ' ',
+            'Users.lastname'  => 'identifier'
+        ]);
+
+        // Object: name stored with the event. For user events the object is the user itself,
+        // shown with the current name if the user still exists.
         if (isset($where['name LIKE'])) {
-            $having['name LIKE'] = $where['name LIKE'];
+            $value = $where['name LIKE'];
             unset($where['name LIKE']);
+            $query->where(function (QueryExpression $exp) use ($value, $currentUserName) {
+                return $exp->or([
+                    'Eventlogs.name LIKE' => $value,
+                    $exp->and(['Eventlogs.model' => 'User'])->like($currentUserName, $value)
+                ]);
+            });
         }
-        if (isset($where['user_email LIKE'])) {
-            $having['user_email LIKE'] = $where['user_email LIKE'];
-            unset($where['user_email LIKE']);
+
+        if (isset($where['user_name LIKE'])) {
+            $value = $where['user_name LIKE'];
+            unset($where['user_name LIKE']);
+            $query->where(function (QueryExpression $exp) use ($value, $currentUserName) {
+                return $exp->like($currentUserName, $value);
+            });
         }
 
         $where['Eventlogs.created >='] = date('Y-m-d H:i:s', $EventlogsFilter->getFrom());
@@ -181,8 +215,8 @@ class EventlogsTable extends Table {
         $query->groupBy(['Eventlogs.id']);
 
         $query->where($where);
-        if (!empty($having)) {
-            $query->having($having);
+        if (!empty($conditions)) {
+            $query->where($conditions);
         }
         $query->orderBy(
             array_merge(
@@ -211,6 +245,11 @@ class EventlogsTable extends Table {
      * @return bool
      */
     public function recordExists(string $modelName, $objectId) {
+        if ($modelName === 'System') {
+            // Instance wide commands have no object
+            return true;
+        }
+
         $tableName = Inflector::pluralize($modelName);
 
         /** @var Table $Table */
@@ -231,26 +270,27 @@ class EventlogsTable extends Table {
      *
      * @param string $type
      * @param string $model
-     * @param int $objectId
-     * @param string $name
-     * @param string $data
-     * @param array $container_ids
-     * @param bool $dataIsJSon
+     * @param int $objectId 0 is allowed (model = System)
+     * @param string $name Name of the object at the time of the event
+     * @param string $data JSON
+     * @param array|int $container_ids
+     * @param int|null $userId
      * @return bool
      */
-    public function saveNewEntity($type, $model, $objectId, $name, $data, $container_ids) {
+    public function saveNewEntity($type, $model, $objectId, $name, $data, $container_ids, ?int $userId = null) {
 
         if (!is_array($container_ids)) {
             $container_ids = [$container_ids];
         }
 
-        if (!empty($type) && !empty($model) && !empty($objectId) && !empty($name) && !empty($data) && !empty($container_ids)) {
+        if (!empty($type) && !empty($model) && is_numeric($objectId) && !empty($name) && !empty($data) && !empty($container_ids)) {
 
             $eventlog = $this->newEmptyEntity();
             $eventlog = $this->patchEntity($eventlog, [
                 'type'       => $type,
                 'model'      => $model,
-                'object_id'  => $objectId,
+                'object_id'  => (int)$objectId,
+                'user_id'    => $userId,
                 'name'       => $name,
                 'containers' => [
                     '_ids' => $container_ids
@@ -280,7 +320,7 @@ class EventlogsTable extends Table {
     }
 
     /**
-     * cerates a json for the data column of the eventlogs table for the login type
+     * creates a json for the data column of the eventlogs table for the login type
      *  Returns a json
      *
      * @param string $email

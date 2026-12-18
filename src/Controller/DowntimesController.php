@@ -343,7 +343,9 @@ class DowntimesController extends AppController {
                         'internal_downtime_id' => $internalDowntimeId,
                         'satellite_id'         => $host->get('satellite_id'),
                         'hostUuid'             => $host->get('uuid'),
-                        'downtime'             => $Downtime->toArray()
+                        'downtime'             => $Downtime->toArray(),
+                        // ITC-3897: ExternalCommands in the Gearman worker logs the deletion with this user
+                        'user_id'              => (int)$this->getUser()->get('id')
                     ]);
 
                     //Delete corresponding service downtimes
@@ -357,7 +359,9 @@ class DowntimesController extends AppController {
                                 'satellite_id'         => $host->get('satellite_id'),
                                 'hostUuid'             => $host->get('uuid'),
                                 'serviceUuid'          => $serviceDowntimeArray['Services']['uuid'],
-                                'downtime'             => $ServiceDowntime->toArray()
+                                'downtime'             => $ServiceDowntime->toArray(),
+                                // ITC-3897: ExternalCommands in the Gearman worker logs the deletion with this user
+                                'user_id'              => (int)$this->getUser()->get('id')
                             ]);
                         }
                     }
@@ -367,7 +371,9 @@ class DowntimesController extends AppController {
                         'internal_downtime_id' => $internalDowntimeId,
                         'satellite_id'         => $host->get('satellite_id'),
                         'hostUuid'             => $host->get('uuid'),
-                        'downtime'             => $Downtime->toArray()
+                        'downtime'             => $Downtime->toArray(),
+                        // ITC-3897: ExternalCommands in the Gearman worker logs the deletion with this user
+                        'user_id'              => (int)$this->getUser()->get('id')
                     ]);
                 }
                 break;
@@ -392,7 +398,9 @@ class DowntimesController extends AppController {
                         'satellite_id'         => $host->get('satellite_id'),
                         'hostUuid'             => $host->get('uuid'),
                         'serviceUuid'          => $serviceDowntimeArray['Services']['uuid'],
-                        'downtime'             => $ServiceDowntime->toArray()
+                        'downtime'             => $ServiceDowntime->toArray(),
+                        // ITC-3897: ExternalCommands in the Gearman worker logs the deletion with this user
+                        'user_id'              => (int)$this->getUser()->get('id')
                     ]);
                 }
 

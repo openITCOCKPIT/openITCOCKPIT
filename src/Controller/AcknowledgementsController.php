@@ -223,7 +223,9 @@ class AcknowledgementsController extends AppController {
             $GearmanClient->sendBackground('deleteServiceAcknowledgement', [
                 'hostUuid'     => $service->host->uuid,
                 'serviceUuid'  => $service->uuid,
-                'satellite_id' => $service->host->satellite_id
+                'satellite_id' => $service->host->satellite_id,
+                // ITC-3897: ExternalCommands in the Gearman worker logs the deletion with this user
+                'user_id'      => (int)$this->getUser()->get('id')
             ]);
 
             $this->set('success', true);
@@ -250,7 +252,9 @@ class AcknowledgementsController extends AppController {
 
         $GearmanClient->sendBackground('deleteHostAcknowledgement', [
             'hostUuid'     => $host->uuid,
-            'satellite_id' => $host->satellite_id
+            'satellite_id' => $host->satellite_id,
+            // ITC-3897: ExternalCommands in the Gearman worker logs the deletion with this user
+            'user_id'      => (int)$this->getUser()->get('id')
         ]);
 
         $this->set('success', true);

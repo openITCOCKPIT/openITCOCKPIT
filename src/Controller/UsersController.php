@@ -177,7 +177,7 @@ class UsersController extends AppController {
 
                     $loginData = $EventlogsTable->createDataJsonForUser($userFromDb->get('email'));
                     $fullName = $userFromDb->get('firstname') . ' ' . $userFromDb->get('lastname');
-                    $EventlogsTable->saveNewEntity('login', 'User', $userFromDb->id, $fullName, $loginData, $containerIds);
+                    $EventlogsTable->saveNewEntity('login', 'User', $userFromDb->id, $fullName, $loginData, $containerIds, (int)$userFromDb->id);
                 }
                 $Session->write('oauth_login_successful', 'Login via Single sign-on successful');
                 $this->redirect('/a/users/login', 302);
@@ -239,7 +239,7 @@ class UsersController extends AppController {
 
                     $loginData = $EventlogsTable->createDataJsonForUser($userFromDb->get('email'));
                     $fullName = $userFromDb->get('firstname') . ' ' . $userFromDb->get('lastname');
-                    $EventlogsTable->saveNewEntity('login', 'User', $userFromDb->id, $fullName, $loginData, $containerIds);
+                    $EventlogsTable->saveNewEntity('login', 'User', $userFromDb->id, $fullName, $loginData, $containerIds, (int)$userFromDb->id);
                 }
                 $this->viewBuilder()->setOption('serialize', ['success']);
                 return;
@@ -650,7 +650,7 @@ class UsersController extends AppController {
 
                 $eventlogData = $EventlogsTable->createDataJsonForUser($user->get('email'));
                 $fullName = $user->get('firstname') . ' ' . $user->get('lastname');
-                $EventlogsTable->saveNewEntity('user_password_change', 'User', $user->id, $fullName, $eventlogData, $containerIds);
+                $EventlogsTable->saveNewEntity('user_password_change', 'User', $user->id, $fullName, $eventlogData, $containerIds, (int)$user->id);
             }
 
             Cache::clear('permissions');
@@ -707,7 +707,7 @@ class UsersController extends AppController {
 
             $eventlogData = $EventlogsTable->createDataJsonForUser($userForLog['email']);
             $fullName = $userForLog['firstname'] . ' ' . $userForLog['lastname'];
-            $EventlogsTable->saveNewEntity('user_delete', 'User', $userForLog['id'], $fullName, $eventlogData, $containerIds);
+            $EventlogsTable->saveNewEntity('user_delete', 'User', $userForLog['id'], $fullName, $eventlogData, $containerIds, (int)$userForLog['id']);
 
             /** @var  ChangelogsTable $ChangelogsTable */
             $ChangelogsTable = TableRegistry::getTableLocator()->get('Changelogs');
@@ -934,7 +934,7 @@ class UsersController extends AppController {
 
         $eventlogData = $EventlogsTable->createDataJsonForUser($user->get('email'));
         $fullName = $user->get('firstname') . ' ' . $user->get('lastname');
-        $EventlogsTable->saveNewEntity('user_password_change', 'User', $user->id, $fullName, $eventlogData, $containerIds);
+        $EventlogsTable->saveNewEntity('user_password_change', 'User', $user->id, $fullName, $eventlogData, $containerIds, (int)$user->id);
 
         $Mailer->deliver();
         $this->set('message', __('Password reset successfully. The new password was send to {0}', $user->email));

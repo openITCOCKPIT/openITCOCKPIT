@@ -118,11 +118,14 @@ class CmdController extends AppController {
 
         // Command is now ready to submit to sudo_server
         // Auto-Lookup if Master System or SAT system (satelliteId=null)
+        // ITC-3897: user_id on the top level of the payload (not in parameters, they get imploded into the Naemon command).
+        // ExternalCommands::runCmdCommand() in the Gearman worker writes the event log.
         $GearmanClient = new Gearman();
         $GearmanClient->sendBackground('cmd_external_command', [
             'command'     => $command,
             'parameters'  => $args,
-            'satelliteId' => null
+            'satelliteId' => null,
+            'user_id'     => (int)$this->getUser()->get('id'),
         ]);
 
 
@@ -161,14 +164,22 @@ class CmdController extends AppController {
         //if true there is some stuff in there which should not (eg. single command instead of a bulk command)
         $nonNumericArray = false;
         $argsForResponse = [];
-        foreach ($data as $key => $value) {
 
-            if (!isset($externalCommand[$value['command']])) {
-                throw new NotFoundException('Command not found');
+        // Check the format before anything is sent: a numbered list of commands, e.g. 0[command]=...&0[hostUuid]=...
+        foreach ($data as $key => $value) {
+            if (!is_numeric($key) || !is_array($value) || !isset($value['command']) || !is_string($value['command'])) {
+                throw new BadRequestException('Invalid format. Expected a numbered list of commands, e.g. 0[command]=SCHEDULE_FORCED_HOST_CHECK&0[hostUuid]=<uuid>. For a single command use /nagios_module/cmd/submit');
             }
+        }
+
+        foreach ($data as $key => $value) {
 
             if (!isset($value['command'])) {
                 throw new BadRequestException();
+            }
+
+            if (!isset($externalCommand[$value['command']])) {
+                throw new NotFoundException('Command not found');
             }
 
             if ($value['command'] === 'ACKNOWLEDGE_OTRS_HOST_SVC_PROBLEM') {
@@ -186,11 +197,14 @@ class CmdController extends AppController {
             $args = Hash::merge($externalCommand[$command], $value);
             // Command is now ready to submit to sudo_server
             // Auto-Lookup if Master System or SAT system (satelliteId=null)
+            // ITC-3897: user_id on the top level of the payload (not in parameters, they get imploded into the Naemon command).
+            // ExternalCommands::runCmdCommand() in the Gearman worker writes the event log.
             $GearmanClient = new Gearman();
             $GearmanClient->sendBackground('cmd_external_command', [
                 'command'     => $command,
                 'parameters'  => $args,
-                'satelliteId' => null
+                'satelliteId' => null,
+                'user_id'     => (int)$this->getUser()->get('id'),
             ]);
 
             //just response related
@@ -226,7 +240,8 @@ class CmdController extends AppController {
         if (!isset($data)) {
             throw new BadRequestException();
         }
-        $externalNaemonCommands = new ExternalCommands();
+        // ITC-3897: ExternalCommands writes the event log, because the user id is passed
+        $externalNaemonCommands = new ExternalCommands((int)$this->getUser()->get('id'));
         foreach ($data as $value) {
             switch ($value['command']) {
                 case 'rescheduleHost':
@@ -373,7 +388,9 @@ class CmdController extends AppController {
                     'comment'    => $args['comment'],
                     //'com_data'   => $args['com_data'],
                 ],
-                'satelliteId' => null
+                'satelliteId' => null,
+                // ITC-3897: ExternalCommands::runCmdCommand() in the Gearman worker logs the acknowledgement with this user
+                'user_id'     => (int)$this->getUser()->get('id'),
             ]);
         } else {
             $GearmanClient->sendBackground('cmd_external_command', [
@@ -388,7 +405,9 @@ class CmdController extends AppController {
                     'comment'     => $args['comment'],
                     //'com_data'    => $args['com_data']
                 ],
-                'satelliteId' => null
+                'satelliteId' => null,
+                // ITC-3897: ExternalCommands::runCmdCommand() in the Gearman worker logs the acknowledgement with this user
+                'user_id'     => (int)$this->getUser()->get('id'),
             ]);
         }
 

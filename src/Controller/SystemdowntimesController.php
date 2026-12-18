@@ -393,6 +393,8 @@ class SystemdowntimesController extends AppController {
                         'end'          => $end - $offset,
                         'comment'      => $Entity->get('comment'),
                         'author'       => $Entity->get('author'),
+                        // ITC-3897: ExternalCommands in the Gearman worker logs the downtime with this user
+                        'user_id'      => $User->getId(),
                     ];
                     $GearmanClient->sendBackground('createHostDowntime', $payload);
                 }
@@ -497,7 +499,9 @@ class SystemdowntimesController extends AppController {
                         'start'         => $start - $offset,
                         'end'           => $end - $offset,
                         'comment'       => $Entity->get('comment'),
-                        'author'        => $Entity->get('author')
+                        'author'        => $Entity->get('author'),
+                        // ITC-3897: ExternalCommands in the Gearman worker logs one host downtime per host with this user
+                        'user_id'       => $User->getId(),
                     ];
 
                     $GearmanClient->sendBackground('createHostgroupDowntime', $payload);
@@ -607,7 +611,9 @@ class SystemdowntimesController extends AppController {
                         'start'       => $start - $offset,
                         'end'         => $end - $offset,
                         'comment'     => $Entity->get('comment'),
-                        'author'      => $Entity->get('author')
+                        'author'      => $Entity->get('author'),
+                        // ITC-3897: ExternalCommands in the Gearman worker logs the downtime with this user
+                        'user_id'     => $User->getId(),
                     ];
 
                     $GearmanClient->sendBackground('createServiceDowntime', $payload);
@@ -747,6 +753,8 @@ class SystemdowntimesController extends AppController {
                                 'end'          => $end - $offset,
                                 'comment'      => $Entity->get('comment'),
                                 'author'       => $Entity->get('author'),
+                                // ITC-3897: ExternalCommands in the Gearman worker logs the host downtime with this user
+                                'user_id'      => $User->getId(),
                             ];
                             $GearmanClient->sendBackground('createHostDowntime', $payload);
                         }

@@ -228,6 +228,22 @@ class GearmanWorkerCommand extends Command {
      * @return string
      * @throws \Exception
      */
+    /**
+     * ITC-3897: Creates ExternalCommands for a job. If the payload contains a user_id (set by the controller that
+     * queued the job), the commands get logged in the event log with this user. Without user_id nothing gets logged.
+     *
+     * @param array $payload
+     * @return ExternalCommands
+     */
+    private function getExternalCommands(array $payload): ExternalCommands {
+        $userId = null;
+        if (isset($payload['user_id']) && is_numeric($payload['user_id'])) {
+            $userId = (int)$payload['user_id'];
+        }
+
+        return new ExternalCommands($userId);
+    }
+
     public function runJob($job) {
         $this->jobIdelCounter = 0;
 
@@ -584,27 +600,27 @@ class GearmanWorkerCommand extends Command {
                 break;
 
             case 'createHostDowntime':
-                $ExternalCommands = new ExternalCommands();
+                $ExternalCommands = $this->getExternalCommands($payload);
                 $ExternalCommands->setHostDowntime($payload);
                 break;
 
             case 'createHostgroupDowntime':
-                $ExternalCommands = new ExternalCommands();
+                $ExternalCommands = $this->getExternalCommands($payload);
                 $ExternalCommands->setHostgroupDowntime($payload);
                 break;
 
             case 'createServiceDowntime':
-                $ExternalCommands = new ExternalCommands();
+                $ExternalCommands = $this->getExternalCommands($payload);
                 $ExternalCommands->setServiceDowntime($payload);
                 break;
 
             case 'createContainerDowntime':
-                $ExternalCommands = new ExternalCommands();
+                $ExternalCommands = $this->getExternalCommands($payload);
                 $ExternalCommands->setContainerDowntime($payload);
                 break;
 
             case 'deleteHostDowntime':
-                $ExternalCommands = new ExternalCommands();
+                $ExternalCommands = $this->getExternalCommands($payload);
                 $ExternalCommands->deleteHostDowntime(
                     intval($payload['internal_downtime_id']),
                     intval($payload['satellite_id']),
@@ -614,7 +630,7 @@ class GearmanWorkerCommand extends Command {
                 break;
 
             case 'deleteServiceDowntime':
-                $ExternalCommands = new ExternalCommands();
+                $ExternalCommands = $this->getExternalCommands($payload);
                 $ExternalCommands->deleteServiceDowntime(
                     intval($payload['internal_downtime_id']),
                     intval($payload['satellite_id']),
@@ -625,7 +641,7 @@ class GearmanWorkerCommand extends Command {
                 break;
 
             case 'deleteHostAcknowledgement':
-                $ExternalCommands = new ExternalCommands();
+                $ExternalCommands = $this->getExternalCommands($payload);
                 $ExternalCommands->deleteHostAcknowledgement(
                     $payload['hostUuid'],
                     intval($payload['satellite_id'])
@@ -633,7 +649,7 @@ class GearmanWorkerCommand extends Command {
                 break;
 
             case 'deleteServiceAcknowledgement':
-                $ExternalCommands = new ExternalCommands();
+                $ExternalCommands = $this->getExternalCommands($payload);
                 $ExternalCommands->deleteServiceAcknowledgement(
                     $payload['hostUuid'],
                     $payload['serviceUuid'],
@@ -643,7 +659,7 @@ class GearmanWorkerCommand extends Command {
 
             //Called by NagiosModule/CmdController/submit
             case 'cmd_external_command':
-                $ExternalCommands = new ExternalCommands();
+                $ExternalCommands = $this->getExternalCommands($payload);
                 $ExternalCommands->runCmdCommand($payload);
                 break;
 

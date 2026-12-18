@@ -28,6 +28,7 @@ declare(strict_types=1);
 namespace App\Command;
 
 use App\itnovum\openITCOCKPIT\Monitoring\Naemon\ExternalCommands;
+use App\itnovum\openITCOCKPIT\Supervisor\Supervisorctl;
 use App\Lib\Interfaces\ScheduleddowntimesHostsTableInterface;
 use App\Lib\Interfaces\ScheduleddowntimesServicesTableInterface;
 use App\Model\Entity\Systemdowntime;
@@ -36,6 +37,7 @@ use App\Model\Table\HostgroupsTable;
 use App\Model\Table\HostsTable;
 use App\Model\Table\ServicesTable;
 use App\Model\Table\SystemdowntimesTable;
+use App\Model\Table\SystemsettingsTable;
 use Cake\Command\Command;
 use Cake\Console\Arguments;
 use Cake\Console\ConsoleIo;
@@ -88,6 +90,35 @@ class RecurringDowntimesCommand extends Command implements CronjobInterface {
         $io->setStyle('red', ['text' => 'red', 'blink' => false]);
 
         $DbBackend = new DbBackend();
+
+        // Make sure Naemon / Nagios is running. Otherwise, we schedule downtimes
+        // multiple times, because openITCOCKPIT adds them via the statusngin_cmd gearman queue.
+        // The naemon status detection is taken from the SystemHealthCommand.php, as we know it is working with SELinux
+        $isNagiosRunning = false;
+        if (IS_CONTAINER) {
+            // openITCOCKPIT is running inside a container like docker
+            $Supervisorctl = new Supervisorctl();
+            $isNagiosRunning = $Supervisorctl->isRunning('naemon');
+        } else {
+            // Normal installation of openITCOCKPIT via apt, dnf or git
+
+            /** @var SystemsettingsTable $SystemsettingsTable */
+            $SystemsettingsTable = TableRegistry::getTableLocator()->get('Systemsettings');
+            $systemsetting = $SystemsettingsTable->findAsArrayCached();
+
+            $errorRedirect = ' 2> /dev/null';
+            exec($systemsetting['MONITORING']['MONITORING.STATUS'] . $errorRedirect, $output, $returncode);
+            if ($returncode == 0) {
+                $isNagiosRunning = true;
+            }
+        }
+
+        if (!$isNagiosRunning) {
+            $io->out('<red>Monitoring Engine is not running. Skipping scheduling of recurring downtimes.</red>');
+            $io->hr();
+
+            return 1;
+        }
 
         try {
             $this->SystemdowntimesTable = TableRegistry::getTableLocator()->get('Systemdowntimes');

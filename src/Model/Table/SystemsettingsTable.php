@@ -158,6 +158,22 @@ class SystemsettingsTable extends Table {
     }
 
     /**
+     * @return array
+     */
+    public function findAsArrayCached(): array {
+        if (!Cache::read('systemsettings_as_array', 'permissions')) {
+            $systemsettings = $this->findAsArray();
+            Cache::write('systemsettings_as_array', $systemsettings, 'permissions');
+        }
+        $result = Cache::read('systemsettings_as_array', 'permissions');
+        if (empty($result)) {
+            return [];
+        }
+
+        return (array)$result;
+    }
+
+    /**
      * @param string $section
      * @return array
      */

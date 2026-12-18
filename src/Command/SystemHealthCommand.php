@@ -138,7 +138,7 @@ class SystemHealthCommand extends Command implements CronjobInterface {
 
         /** @var SystemsettingsTable $SystemsettingsTable */
         $SystemsettingsTable = TableRegistry::getTableLocator()->get('Systemsettings');
-        $systemsetting = $SystemsettingsTable->findAsArray();
+        $systemsetting = $SystemsettingsTable->findAsArrayCached();
 
         /****** Cpu Load ******/
         $CpuLoad = new CpuLoad();
@@ -247,6 +247,7 @@ class SystemHealthCommand extends Command implements CronjobInterface {
 
         return $data;
     }
+
     public function getSatellitesStatusWithHealth(array $systemHealthSettings): array {
 
         $SatellitesTable = TableRegistry::getTableLocator()->get('DistributeModule.Satellites');
@@ -311,18 +312,18 @@ class SystemHealthCommand extends Command implements CronjobInterface {
                  * warning/critical levels consistent across different host sizes.
                  */
                 if ($cpu_cores > 0) {
-                    $loadPercentage =  ((float)$parsedHealth['cpu_load15'] / $cpu_cores) * 100;
+                    $loadPercentage = ((float)$parsedHealth['cpu_load15'] / $cpu_cores) * 100;
                     $parsedHealth['cpu_state'] = $this->getStateByPercentage($loadPercentage, $thresholds['cpu']['warning'], $thresholds['cpu']['critical']);
                 }
 
                 // RAM
                 if (isset($parsedHealth['memory']['memory']['percentage'])) {
-                    $parsedHealth['memory']['memory']['state'] = $this->getStateByPercentage($parsedHealth['memory']['memory']['percentage'],$thresholds['ram']['warning'],$thresholds['ram']['critical']);
+                    $parsedHealth['memory']['memory']['state'] = $this->getStateByPercentage($parsedHealth['memory']['memory']['percentage'], $thresholds['ram']['warning'], $thresholds['ram']['critical']);
                 }
 
                 // SWAP
                 if (isset($parsedHealth['memory']['swap']['percentage'])) {
-                    $parsedHealth['memory']['swap']['state'] = $this->getStateByPercentage($parsedHealth['memory']['swap']['percentage'],$thresholds['swap']['warning'],$thresholds['swap']['critical']);
+                    $parsedHealth['memory']['swap']['state'] = $this->getStateByPercentage($parsedHealth['memory']['swap']['percentage'], $thresholds['swap']['warning'], $thresholds['swap']['critical']);
                 }
 
                 // DISKS
@@ -332,7 +333,7 @@ class SystemHealthCommand extends Command implements CronjobInterface {
                         if ($thresholds['exclude_regex'] !== null && (preg_match($thresholds['exclude_regex'], $disk['disk'] ?? '') === 1 || preg_match($thresholds['exclude_regex'], $disk['mountpoint'] ?? '') === 1)) {
                             continue;
                         }
-                        $disk['state'] = $this->getStateByPercentage($disk['use_percentage'],$thresholds['disk']['warning'],$thresholds['disk']['critical']);
+                        $disk['state'] = $this->getStateByPercentage($disk['use_percentage'], $thresholds['disk']['warning'], $thresholds['disk']['critical']);
                         $disksWithState[] = $disk;
                     }
                     $parsedHealth['disks'] = $disksWithState;
@@ -588,19 +589,19 @@ class SystemHealthCommand extends Command implements CronjobInterface {
 
     private function getSatelliteThresholds(array $settings): array {
         return [
-            'cpu'  => [
+            'cpu'           => [
                 'warning'  => $this->getPercentSetting($settings['SYSTEM_HEALTH.SATELLITES_THRESHOLD_CPU_LOAD_WARNING_IN_PERCENT'] ?? null, 75),
                 'critical' => $this->getPercentSetting($settings['SYSTEM_HEALTH.SATELLITES_THRESHOLD_CPU_LOAD_CRITICAL_IN_PERCENT'] ?? null, 90),
             ],
-            'ram'  => [
+            'ram'           => [
                 'warning'  => $this->getPercentSetting($settings['SYSTEM_HEALTH.SATELLITES_THRESHOLD_RAM_WARNING_IN_PERCENT'] ?? null, 75),
                 'critical' => $this->getPercentSetting($settings['SYSTEM_HEALTH.SATELLITES_THRESHOLD_RAM_CRITICAL_IN_PERCENT'] ?? null, 90),
             ],
-            'swap' => [
+            'swap'          => [
                 'warning'  => $this->getPercentSetting($settings['SYSTEM_HEALTH.SATELLITES_THRESHOLD_SWAP_WARNING_IN_PERCENT'] ?? null, 75),
                 'critical' => $this->getPercentSetting($settings['SYSTEM_HEALTH.SATELLITES_THRESHOLD_SWAP_CRITICAL_IN_PERCENT'] ?? null, 90),
             ],
-            'disk' => [
+            'disk'          => [
                 'warning'  => $this->getPercentSetting($settings['SYSTEM_HEALTH.SATELLITES_THRESHOLD_DISK_WARNING_IN_PERCENT'] ?? null, 75),
                 'critical' => $this->getPercentSetting($settings['SYSTEM_HEALTH.SATELLITES_THRESHOLD_DISK_CRITICAL_IN_PERCENT'] ?? null, 90),
             ],
@@ -612,8 +613,7 @@ class SystemHealthCommand extends Command implements CronjobInterface {
         return (is_numeric($value) && $value > 0) ? (float)$value : (float)$default;
     }
 
-    private function getStateByPercentage($percentage, $warningInPercent, $criticalInPercent): string
-    {
+    private function getStateByPercentage($percentage, $warningInPercent, $criticalInPercent): string {
         $state = 'ok';
         if ($percentage >= $warningInPercent) {
             $state = 'warning';

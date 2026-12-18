@@ -38,6 +38,8 @@ use App\Lib\Interfaces\NotificationHostsLogTableInterface;
 use App\Lib\Interfaces\NotificationHostsTableInterface;
 use App\Lib\Interfaces\NotificationServicesLogTableInterface;
 use App\Lib\Interfaces\NotificationServicesTableInterface;
+use App\Lib\Interfaces\ScheduleddowntimesHostsTableInterface;
+use App\Lib\Interfaces\ScheduleddowntimesServicesTableInterface;
 use App\Lib\Interfaces\ServicechecksTableInterface;
 use App\Lib\Interfaces\ServicestatusTableInterface;
 use App\Lib\Interfaces\StatehistoryHostTableInterface;
@@ -411,6 +413,34 @@ class DbBackend {
             $DowntimehistoryServicesTable = TableRegistry::getTableLocator()->get('Statusengine3Module.DowntimeServices');
             return $DowntimehistoryServicesTable;
         }
+    }
+
+    /**
+     * @return ScheduleddowntimesHostsTableInterface
+     * @throws MissingDbBackendException
+     */
+    public function getScheduleddowntimesHostsTable() {
+        if ($this->isStatusengine4()) {
+            /** @var ScheduleddowntimesHostsTableInterface $ScheduleddowntimesHostsTable */
+            $ScheduleddowntimesHostsTable = TableRegistry::getTableLocator()->get('Statusengine3Module.StatusengineHostScheduleddowntimes');
+            return $ScheduleddowntimesHostsTable;
+        }
+
+        throw new MissingDbBackendException('MissingDbBackendException');
+    }
+
+    /**
+     * @return ScheduleddowntimesServicesTableInterface
+     * @throws MissingDbBackendException
+     */
+    public function getScheduleddowntimesServicesTable() {
+        if ($this->isStatusengine4()) {
+            /** @var ScheduleddowntimesServicesTableInterface $ScheduleddowntimesServicesTable */
+            $ScheduleddowntimesServicesTable = TableRegistry::getTableLocator()->get('Statusengine3Module.StatusengineServiceScheduleddowntimes');
+            return $ScheduleddowntimesServicesTable;
+        }
+
+        throw new MissingDbBackendException('MissingDbBackendException');
     }
 
     /**

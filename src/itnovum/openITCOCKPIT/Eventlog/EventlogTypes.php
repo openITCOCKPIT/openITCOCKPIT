@@ -90,13 +90,14 @@ class EventlogTypes {
     public const CATEGORY_SYSTEM = 'system';
 
     /**
-     * @return array<string, array{translation: string, category: string, icon: string[], iconPdf: string, className: string}>
+     * @return array<string, array{translation: string, category: string, model: string, icon: string[], iconPdf: string, className: string}>
      */
     public static function getDefinitions(): array {
         return [
             self::LOGIN                => [
                 'translation' => __('User Login'),
                 'category'    => self::CATEGORY_USER,
+                'model'       => 'User',
                 'icon'        => ['fas', 'door-open'],
                 'iconPdf'     => 'fa fa-door-open',
                 'className'   => 'text-success'
@@ -104,6 +105,7 @@ class EventlogTypes {
             self::USER_DELETE          => [
                 'translation' => __('User Delete'),
                 'category'    => self::CATEGORY_USER,
+                'model'       => 'User',
                 'icon'        => ['fas', 'trash'],
                 'iconPdf'     => 'fa fa-trash',
                 'className'   => 'text-danger'
@@ -111,6 +113,7 @@ class EventlogTypes {
             self::USER_PASSWORD_CHANGE => [
                 'translation' => __('User Password Change'),
                 'category'    => self::CATEGORY_USER,
+                'model'       => 'User',
                 'icon'        => ['fas', 'key'],
                 'iconPdf'     => 'fa fa-key',
                 'className'   => 'text-primary'
@@ -118,6 +121,7 @@ class EventlogTypes {
             self::HOST_DOWNTIME_CREATE => [
                 'translation' => __('Host downtime created'),
                 'category'    => self::CATEGORY_DOWNTIME,
+                'model'       => 'Host',
                 'icon'        => ['fas', 'power-off'],
                 'iconPdf'     => 'fa fa-power-off',
                 'className'   => 'text-primary'
@@ -125,6 +129,7 @@ class EventlogTypes {
             self::HOST_DOWNTIME_DELETE    => [
                 'translation' => __('Host downtime deleted'),
                 'category'    => self::CATEGORY_DOWNTIME,
+                'model'       => 'Host',
                 'icon'        => ['fas', 'power-off'],
                 'iconPdf'     => 'fa fa-power-off',
                 'className'   => 'text-danger'
@@ -132,6 +137,7 @@ class EventlogTypes {
             self::SERVICE_DOWNTIME_DELETE => [
                 'translation' => __('Service downtime deleted'),
                 'category'    => self::CATEGORY_DOWNTIME,
+                'model'       => 'Service',
                 'icon'        => ['fas', 'power-off'],
                 'iconPdf'     => 'fa fa-power-off',
                 'className'   => 'text-danger'
@@ -139,6 +145,7 @@ class EventlogTypes {
             self::SERVICE_DOWNTIME_CREATE => [
                 'translation' => __('Service downtime created'),
                 'category'    => self::CATEGORY_DOWNTIME,
+                'model'       => 'Service',
                 'icon'        => ['fas', 'power-off'],
                 'iconPdf'     => 'fa fa-power-off',
                 'className'   => 'text-primary'
@@ -146,6 +153,7 @@ class EventlogTypes {
             self::HOST_ACK_CREATE         => [
                 'translation' => __('Host acknowledged'),
                 'category'    => self::CATEGORY_ACKNOWLEDGEMENT,
+                'model'       => 'Host',
                 'icon'        => ['fas', 'user'],
                 'iconPdf'     => 'fa fa-user',
                 'className'   => 'text-primary'
@@ -153,6 +161,7 @@ class EventlogTypes {
             self::HOST_ACK_DELETE         => [
                 'translation' => __('Host acknowledgement deleted'),
                 'category'    => self::CATEGORY_ACKNOWLEDGEMENT,
+                'model'       => 'Host',
                 'icon'        => ['fas', 'user'],
                 'iconPdf'     => 'fa fa-user',
                 'className'   => 'text-danger'
@@ -160,6 +169,7 @@ class EventlogTypes {
             self::SERVICE_ACK_CREATE      => [
                 'translation' => __('Service acknowledged'),
                 'category'    => self::CATEGORY_ACKNOWLEDGEMENT,
+                'model'       => 'Service',
                 'icon'        => ['fas', 'user'],
                 'iconPdf'     => 'fa fa-user',
                 'className'   => 'text-primary'
@@ -167,6 +177,7 @@ class EventlogTypes {
             self::SERVICE_ACK_DELETE      => [
                 'translation' => __('Service acknowledgement deleted'),
                 'category'    => self::CATEGORY_ACKNOWLEDGEMENT,
+                'model'       => 'Service',
                 'icon'        => ['fas', 'user'],
                 'iconPdf'     => 'fa fa-user',
                 'className'   => 'text-danger'
@@ -174,6 +185,7 @@ class EventlogTypes {
             self::HOST_NOTIFICATIONS_ENABLE  => [
                 'translation' => __('Host notifications enabled'),
                 'category'    => self::CATEGORY_NOTIFICATION,
+                'model'       => 'Host',
                 'icon'        => ['fas', 'envelope'],
                 'iconPdf'     => 'fa fa-envelope',
                 'className'   => 'text-primary'
@@ -181,6 +193,7 @@ class EventlogTypes {
             self::HOST_NOTIFICATIONS_DISABLE => [
                 'translation' => __('Host notifications disabled'),
                 'category'    => self::CATEGORY_NOTIFICATION,
+                'model'       => 'Host',
                 'icon'        => ['fas', 'envelope'],
                 'iconPdf'     => 'fa fa-envelope',
                 'className'   => 'text-danger'
@@ -188,6 +201,7 @@ class EventlogTypes {
             self::SERVICE_NOTIFICATIONS_ENABLE  => [
                 'translation' => __('Service notifications enabled'),
                 'category'    => self::CATEGORY_NOTIFICATION,
+                'model'       => 'Service',
                 'icon'        => ['fas', 'envelope'],
                 'iconPdf'     => 'fa fa-envelope',
                 'className'   => 'text-primary'
@@ -195,6 +209,7 @@ class EventlogTypes {
             self::SERVICE_NOTIFICATIONS_DISABLE => [
                 'translation' => __('Service notifications disabled'),
                 'category'    => self::CATEGORY_NOTIFICATION,
+                'model'       => 'Service',
                 'icon'        => ['fas', 'envelope'],
                 'iconPdf'     => 'fa fa-envelope',
                 'className'   => 'text-danger'
@@ -202,6 +217,7 @@ class EventlogTypes {
             self::HOST_CUSTOM_NOTIFICATION   => [
                 'translation' => __('Custom host notification sent'),
                 'category'    => self::CATEGORY_NOTIFICATION,
+                'model'       => 'Host',
                 'icon'        => ['fas', 'paper-plane'],
                 'iconPdf'     => 'fa fa-paper-plane',
                 'className'   => 'text-primary'
@@ -209,6 +225,7 @@ class EventlogTypes {
             self::SERVICE_CUSTOM_NOTIFICATION => [
                 'translation' => __('Custom service notification sent'),
                 'category'    => self::CATEGORY_NOTIFICATION,
+                'model'       => 'Service',
                 'icon'        => ['fas', 'paper-plane'],
                 'iconPdf'     => 'fa fa-paper-plane',
                 'className'   => 'text-primary'
@@ -216,6 +233,7 @@ class EventlogTypes {
             self::HOST_FLAPDETECTION_ENABLE  => [
                 'translation' => __('Host flap detection enabled'),
                 'category'    => self::CATEGORY_CHECK,
+                'model'       => 'Host',
                 'icon'        => ['fas', 'adjust'],
                 'iconPdf'     => 'fa fa-adjust',
                 'className'   => 'text-primary'
@@ -223,6 +241,7 @@ class EventlogTypes {
             self::HOST_FLAPDETECTION_DISABLE => [
                 'translation' => __('Host flap detection disabled'),
                 'category'    => self::CATEGORY_CHECK,
+                'model'       => 'Host',
                 'icon'        => ['fas', 'adjust'],
                 'iconPdf'     => 'fa fa-adjust',
                 'className'   => 'text-danger'
@@ -230,6 +249,7 @@ class EventlogTypes {
             self::HOST_RESCHEDULE            => [
                 'translation' => __('Host check rescheduled'),
                 'category'    => self::CATEGORY_CHECK,
+                'model'       => 'Host',
                 'icon'        => ['fas', 'refresh'],
                 'iconPdf'     => 'fa fa-refresh',
                 'className'   => 'text-primary'
@@ -237,6 +257,7 @@ class EventlogTypes {
             self::SERVICE_RESCHEDULE         => [
                 'translation' => __('Service check rescheduled'),
                 'category'    => self::CATEGORY_CHECK,
+                'model'       => 'Service',
                 'icon'        => ['fas', 'refresh'],
                 'iconPdf'     => 'fa fa-refresh',
                 'className'   => 'text-primary'
@@ -244,6 +265,7 @@ class EventlogTypes {
             self::HOST_PASSIVE_RESULT        => [
                 'translation' => __('Passive host check result submitted'),
                 'category'    => self::CATEGORY_CHECK,
+                'model'       => 'Host',
                 'icon'        => ['fas', 'download'],
                 'iconPdf'     => 'fa fa-download',
                 'className'   => 'text-primary'
@@ -251,6 +273,7 @@ class EventlogTypes {
             self::SERVICE_PASSIVE_RESULT     => [
                 'translation' => __('Passive service check result submitted'),
                 'category'    => self::CATEGORY_CHECK,
+                'model'       => 'Service',
                 'icon'        => ['fas', 'download'],
                 'iconPdf'     => 'fa fa-download',
                 'className'   => 'text-primary'
@@ -258,6 +281,7 @@ class EventlogTypes {
             self::SERVICE_FLAPDETECTION_ENABLE  => [
                 'translation' => __('Service flap detection enabled'),
                 'category'    => self::CATEGORY_CHECK,
+                'model'       => 'Service',
                 'icon'        => ['fas', 'adjust'],
                 'iconPdf'     => 'fa fa-adjust',
                 'className'   => 'text-primary'
@@ -265,6 +289,7 @@ class EventlogTypes {
             self::SERVICE_FLAPDETECTION_DISABLE => [
                 'translation' => __('Service flap detection disabled'),
                 'category'    => self::CATEGORY_CHECK,
+                'model'       => 'Service',
                 'icon'        => ['fas', 'adjust'],
                 'iconPdf'     => 'fa fa-adjust',
                 'className'   => 'text-danger'
@@ -272,6 +297,7 @@ class EventlogTypes {
             self::HOST_ACTIVE_CHECKS_ENABLE => [
                 'translation' => __('Host active checks enabled'),
                 'category'    => self::CATEGORY_CHECK,
+                'model'       => 'Host',
                 'icon'        => ['fas', 'stethoscope'],
                 'iconPdf'     => 'fa fa-stethoscope',
                 'className'   => 'text-primary'
@@ -279,6 +305,7 @@ class EventlogTypes {
             self::HOST_ACTIVE_CHECKS_DISABLE => [
                 'translation' => __('Host active checks disabled'),
                 'category'    => self::CATEGORY_CHECK,
+                'model'       => 'Host',
                 'icon'        => ['fas', 'stethoscope'],
                 'iconPdf'     => 'fa fa-stethoscope',
                 'className'   => 'text-danger'
@@ -286,6 +313,7 @@ class EventlogTypes {
             self::SERVICE_ACTIVE_CHECKS_ENABLE => [
                 'translation' => __('Service active checks enabled'),
                 'category'    => self::CATEGORY_CHECK,
+                'model'       => 'Service',
                 'icon'        => ['fas', 'stethoscope'],
                 'iconPdf'     => 'fa fa-stethoscope',
                 'className'   => 'text-primary'
@@ -293,6 +321,7 @@ class EventlogTypes {
             self::SERVICE_ACTIVE_CHECKS_DISABLE => [
                 'translation' => __('Service active checks disabled'),
                 'category'    => self::CATEGORY_CHECK,
+                'model'       => 'Service',
                 'icon'        => ['fas', 'stethoscope'],
                 'iconPdf'     => 'fa fa-stethoscope',
                 'className'   => 'text-danger'
@@ -300,6 +329,7 @@ class EventlogTypes {
             self::SYSTEM_NOTIFICATIONS_ENABLE => [
                 'translation' => __('Notifications enabled globally'),
                 'category'    => self::CATEGORY_SYSTEM,
+                'model'       => 'System',
                 'icon'        => ['fas', 'envelope'],
                 'iconPdf'     => 'fa fa-envelope',
                 'className'   => 'text-primary'
@@ -307,6 +337,7 @@ class EventlogTypes {
             self::SYSTEM_NOTIFICATIONS_DISABLE => [
                 'translation' => __('Notifications disabled globally'),
                 'category'    => self::CATEGORY_SYSTEM,
+                'model'       => 'System',
                 'icon'        => ['fas', 'envelope'],
                 'iconPdf'     => 'fa fa-envelope',
                 'className'   => 'text-danger'
@@ -314,6 +345,7 @@ class EventlogTypes {
             self::SYSTEM_FLAPDETECTION_ENABLE => [
                 'translation' => __('Flap detection enabled globally'),
                 'category'    => self::CATEGORY_SYSTEM,
+                'model'       => 'System',
                 'icon'        => ['fas', 'adjust'],
                 'iconPdf'     => 'fa fa-adjust',
                 'className'   => 'text-primary'
@@ -321,6 +353,7 @@ class EventlogTypes {
             self::SYSTEM_FLAPDETECTION_DISABLE => [
                 'translation' => __('Flap detection disabled globally'),
                 'category'    => self::CATEGORY_SYSTEM,
+                'model'       => 'System',
                 'icon'        => ['fas', 'adjust'],
                 'iconPdf'     => 'fa fa-adjust',
                 'className'   => 'text-danger'
@@ -328,6 +361,7 @@ class EventlogTypes {
             self::SYSTEM_FRESHNESS_CHECKS_ENABLE => [
                 'translation' => __('Service freshness checks enabled globally'),
                 'category'    => self::CATEGORY_SYSTEM,
+                'model'       => 'System',
                 'icon'        => ['fas', 'clock'],
                 'iconPdf'     => 'fa fa-clock',
                 'className'   => 'text-primary'
@@ -335,6 +369,7 @@ class EventlogTypes {
             self::SYSTEM_FRESHNESS_CHECKS_DISABLE => [
                 'translation' => __('Service freshness checks disabled globally'),
                 'category'    => self::CATEGORY_SYSTEM,
+                'model'       => 'System',
                 'icon'        => ['fas', 'clock'],
                 'iconPdf'     => 'fa fa-clock',
                 'className'   => 'text-danger'
@@ -343,10 +378,11 @@ class EventlogTypes {
     }
 
     /**
+     * @param string|null $model Only the types of this object type (Eventlogs.model, e.g. Host), null = all types
      * @return string[]
      */
-    public static function getTypes(): array {
-        return array_keys(self::getDefinitions());
+    public static function getTypes(?string $model = null): array {
+        return array_keys(self::getCategories($model));
     }
 
     /**
@@ -376,11 +412,15 @@ class EventlogTypes {
     }
 
     /**
+     * @param string|null $model Only the types of this object type (Eventlogs.model, e.g. Host), null = all types
      * @return array<string, string> type => category
      */
-    public static function getCategories(): array {
+    public static function getCategories(?string $model = null): array {
         $categories = [];
         foreach (self::getDefinitions() as $type => $definition) {
+            if ($model !== null && $definition['model'] !== $model) {
+                continue;
+            }
             $categories[$type] = $definition['category'];
         }
         return $categories;

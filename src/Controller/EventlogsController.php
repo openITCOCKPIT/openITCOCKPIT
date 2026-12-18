@@ -35,7 +35,13 @@ namespace App\Controller;
 
 use App\itnovum\openITCOCKPIT\Eventlog\EventlogTypes;
 use App\itnovum\openITCOCKPIT\Filter\EventlogsFilter;
+use App\Model\Entity\Host;
+use App\Model\Entity\Service;
 use App\Model\Table\EventlogsTable;
+use App\Model\Table\HostsTable;
+use App\Model\Table\ServicesTable;
+use Cake\Http\Exception\MethodNotAllowedException;
+use Cake\Http\Exception\NotFoundException;
 use Cake\ORM\TableRegistry;
 use itnovum\openITCOCKPIT\Core\ValueObjects\User;
 use itnovum\openITCOCKPIT\Database\PaginateOMat;
@@ -61,8 +67,6 @@ class EventlogsController extends AppController {
         }
 
         $logTypes = $this->getRequestedLogTypes();
-
-        // All known event types as base, filter[Eventlogs.type] (EventlogsFilter) narrows it down to the selection
         $all_events = $EventlogsTable->getEventlogIndex($EventlogsFilter, EventlogTypes::getTypes(), $PaginateOMat, $MY_RIGHTS, false);
 
         foreach ($all_events as $index => $event) {
@@ -84,7 +88,7 @@ class EventlogsController extends AppController {
         $this->set('logTypes', $logTypes);
         $this->set('typeTranslations', $typeTranslations);
         $this->set('typeIconClasses', $typeIconClasses);
-        // ITC-3897: For the type filter, grouped by category
+        // For the type filter, grouped by category
         $this->set('typeCategories', EventlogTypes::getCategories());
         $this->set('categoryTranslations', EventlogTypes::getCategoryTranslations());
         $this->set('objectTypes', EventlogTypes::getObjectTypeTranslations());
@@ -92,13 +96,111 @@ class EventlogsController extends AppController {
     }
 
     /**
-     * ITC-3897
-     * Whether the user may edit the object of the event, used for the link of the object name.
-     * Hosts and services link to their browser, which only needs read rights. The user can see the event,
-     * so they have read rights to at least one of the containers of the event.
-     * Users link to users/edit, which needs write rights. This is checked against the containers of the event,
-     * users/edit checks the current containers of the user again.
-     *
+     * @param int|null $id
+     * @return void
+     */
+    public function host($id = null) {
+        if (!$this->isAngularJsRequest()) {
+            throw new MethodNotAllowedException();
+        }
+
+        $session = $this->request->getSession();
+        $session->close();
+
+        /** @var HostsTable $HostsTable */
+        $HostsTable = TableRegistry::getTableLocator()->get('Hosts');
+
+        if (!$HostsTable->existsById($id)) {
+            throw new NotFoundException(__('Invalid host'));
+        }
+
+        /** @var Host $host */
+        $host = $HostsTable->getHostByIdForPermissionCheck($id);
+        if (!$this->allowedByContainerId($host->getContainerIds(), false)) {
+            $this->render403();
+            return;
+        }
+
+        $this->setObjectEventlog('Host', (int)$host->get('id'));
+    }
+
+    /**
+     * @param int|null $id
+     * @return void
+     */
+    public function service($id = null) {
+        if (!$this->isAngularJsRequest()) {
+            throw new MethodNotAllowedException();
+        }
+
+        $session = $this->request->getSession();
+        $session->close();
+
+        /** @var ServicesTable $ServicesTable */
+        $ServicesTable = TableRegistry::getTableLocator()->get('Services');
+
+        if (!$ServicesTable->existsById($id)) {
+            throw new NotFoundException(__('Invalid service'));
+        }
+
+        /** @var Service $service */
+        $service = $ServicesTable->getServiceByIdForPermissionsCheck($id);
+        if (!$this->allowedByContainerId($service->getContainerIds(), false)) {
+            $this->render403();
+            return;
+        }
+
+        $this->setObjectEventlog('Service', (int)$service->get('id'));
+    }
+
+    /**
+     * @param string $model Eventlogs.model (Host or Service)
+     * @param int $objectId
+     * @return void
+     */
+    private function setObjectEventlog(string $model, int $objectId): void {
+        /** @var EventlogsTable $EventlogsTable */
+        $EventlogsTable = TableRegistry::getTableLocator()->get('Eventlogs');
+
+        $User = new User($this->getUser());
+        $UserTime = $User->getUserTime();
+
+        $EventlogsFilter = new EventlogsFilter($this->request, $UserTime);
+        $PaginateOMat = new PaginateOMat($this, $this->isScrollRequest(), $EventlogsFilter->getPage());
+        $MY_RIGHTS = $this->MY_RIGHTS;
+        if ($this->hasRootPrivileges === true) {
+            $MY_RIGHTS = [];
+        }
+
+        $all_events = $EventlogsTable->getEventlogIndex($EventlogsFilter, EventlogTypes::getTypes($model), $PaginateOMat, $MY_RIGHTS, false, [
+            'Eventlogs.model'     => $model,
+            'Eventlogs.object_id' => $objectId
+        ]);
+
+        foreach ($all_events as $index => $event) {
+            $all_events[$index]['time'] = $UserTime->format($event['created']->getTimestamp());
+            $all_events[$index]['user_exists'] = (bool)$event['user_exists'];
+            $dataJson = json_decode($all_events[$index]['data'], true);
+            if (json_last_error() === JSON_ERROR_NONE) {
+                $all_events[$index]['data'] = $dataJson;
+            }
+        }
+
+        $this->set('all_events', $all_events);
+        $this->set('typeTranslations', $this->getTypeTranslations());
+        $this->set('typeIconClasses', $this->getTypeIconClasses());
+        // For the type filter: only the types of the object type, grouped by category
+        $this->set('typeCategories', EventlogTypes::getCategories($model));
+        $this->set('categoryTranslations', EventlogTypes::getCategoryTranslations());
+
+        $toJson = ['all_events', 'typeTranslations', 'typeIconClasses', 'typeCategories', 'categoryTranslations', 'paging'];
+        if ($this->isScrollRequest()) {
+            $toJson = ['all_events', 'typeTranslations', 'typeIconClasses', 'typeCategories', 'categoryTranslations', 'scroll'];
+        }
+        $this->viewBuilder()->setOption('serialize', $toJson);
+    }
+
+    /**
      * @param array $event
      * @return bool
      */
@@ -236,7 +338,6 @@ class EventlogsController extends AppController {
     }
 
     /**
-     * ITC-3897
      * Selected event types (filter[Eventlogs.type][]), nothing selected = all event types.
      * Only returned as logTypes by index() (API response as before). Filtering is done by EventlogsFilter::indexFilter().
      *

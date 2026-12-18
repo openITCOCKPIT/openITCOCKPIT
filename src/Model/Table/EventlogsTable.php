@@ -139,9 +139,10 @@ class EventlogsTable extends Table {
      * @param PaginateOMat|null $PaginateOMat
      * @param array $MY_RIGHTS
      * @param bool $enableHydration
+     * @param array $conditions
      * @return array
      */
-    public function getEventlogIndex(EventlogsFilter $EventlogsFilter, $logTypes, $PaginateOMat = null, $MY_RIGHTS = [], $enableHydration = true) {
+    public function getEventlogIndex(EventlogsFilter $EventlogsFilter, $logTypes, $PaginateOMat = null, $MY_RIGHTS = [], $enableHydration = true, array $conditions = []) {
 
         if (!is_array($logTypes)) {
             $logTypes = [$logTypes];
@@ -200,7 +201,6 @@ class EventlogsTable extends Table {
             });
         }
 
-        // User who triggered the event
         if (isset($where['user_name LIKE'])) {
             $value = $where['user_name LIKE'];
             unset($where['user_name LIKE']);
@@ -215,6 +215,9 @@ class EventlogsTable extends Table {
         $query->groupBy(['Eventlogs.id']);
 
         $query->where($where);
+        if (!empty($conditions)) {
+            $query->where($conditions);
+        }
         $query->orderBy(
             array_merge(
                 $EventlogsFilter->getOrderForPaginator('Eventlogs.id', 'desc'),
@@ -271,7 +274,7 @@ class EventlogsTable extends Table {
      * @param string $name Name of the object at the time of the event
      * @param string $data JSON
      * @param array|int $container_ids
-     * @param int|null $userId User who triggered the event
+     * @param int|null $userId
      * @return bool
      */
     public function saveNewEntity($type, $model, $objectId, $name, $data, $container_ids, ?int $userId = null) {
@@ -317,7 +320,7 @@ class EventlogsTable extends Table {
     }
 
     /**
-     * cerates a json for the data column of the eventlogs table for the login type
+     * creates a json for the data column of the eventlogs table for the login type
      *  Returns a json
      *
      * @param string $email

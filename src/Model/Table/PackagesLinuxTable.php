@@ -31,7 +31,7 @@ use App\Lib\Traits\PaginationAndScrollIndexTrait;
 use App\Model\Entity\PackagesLinuxHost;
 use Cake\Database\Expression\QueryExpression;
 use Cake\Log\Log;
-use Cake\ORM\Query;
+use Cake\ORM\Query\DeleteQuery;
 use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\Table;
 use Cake\ORM\TableRegistry;
@@ -207,7 +207,7 @@ class PackagesLinuxTable extends Table {
     public function deleteUnusedPackages() {
         $query = $this->deleteQuery();
         $query->delete('packages_linux')
-            ->where(function (QueryExpression $exp, Query\DeleteQuery $query) {
+            ->where(function (QueryExpression $exp, DeleteQuery $query) {
                 return $exp->notExists(
                     $this->find()
                         ->select(1)

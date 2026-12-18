@@ -33,7 +33,6 @@ namespace App\Model\Table;
 
 use App\Lib\Traits\Cake2ResultTableTrait;
 use App\Lib\Traits\PaginationAndScrollIndexTrait;
-use Cake\Database\Query;
 use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\Table;
 use Cake\ORM\TableRegistry;
@@ -245,7 +244,7 @@ class UsercontainerrolesTable extends Table {
             ])
             ->matching('Containers');
 
-        $query->innerJoinWith('Ldapgroups', function (Query $q) use ($ldapGroupIds) {
+        $query->innerJoinWith('Ldapgroups', function (SelectQuery $q) use ($ldapGroupIds) {
             return $q->where([
                 'Ldapgroups.id IN' => $ldapGroupIds
             ]);
@@ -282,7 +281,7 @@ class UsercontainerrolesTable extends Table {
         $query = $this->unhydratedFind()
             ->contain([
                 'Containers',
-                'Users' => function (Query $q) {
+                'Users' => function (SelectQuery $q) {
                     $q->disableAutoFields();
                     $q->contain([
                         'Usercontainerroles' => [

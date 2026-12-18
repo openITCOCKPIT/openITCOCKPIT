@@ -35,8 +35,6 @@ namespace Statusengine3Module\Model\Table;
 
 use App\Lib\Interfaces\AcknowledgementServicesTableInterface;
 use App\Lib\Traits\PaginationAndScrollIndexTrait;
-use Cake\ORM\Query;
-use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
 use itnovum\openITCOCKPIT\Core\AcknowledgedServiceConditions;
@@ -46,19 +44,19 @@ use Statusengine3Module\Model\Entity\AcknowledgementService;
 /**
  * AcknowledgementServicesTable Model
  *
- * @method \Statusengine3Module\Model\Entity\AcknowledgementService newEmptyEntity()
- * @method \Statusengine3Module\Model\Entity\AcknowledgementService newEntity(array $data, array $options = [])
- * @method \Statusengine3Module\Model\Entity\AcknowledgementService[] newEntities(array $data, array $options = [])
- * @method \Statusengine3Module\Model\Entity\AcknowledgementService get($primaryKey, $options = [])
- * @method \Statusengine3Module\Model\Entity\AcknowledgementService findOrCreate($search, ?callable $callback = null, $options = [])
- * @method \Statusengine3Module\Model\Entity\AcknowledgementService patchEntity(\Cake\Datasource\EntityInterface $entity, array $data, array $options = [])
- * @method \Statusengine3Module\Model\Entity\AcknowledgementService[] patchEntities(iterable $entities, array $data, array $options = [])
- * @method \Statusengine3Module\Model\Entity\AcknowledgementService|false save(\Cake\Datasource\EntityInterface $entity, $options = [])
- * @method \Statusengine3Module\Model\Entity\AcknowledgementService saveOrFail(\Cake\Datasource\EntityInterface $entity, $options = [])
- * @method \Statusengine3Module\Model\Entity\AcknowledgementService[]|\Cake\Datasource\ResultSetInterface|false saveMany(iterable $entities, $options = [])
- * @method \Statusengine3Module\Model\Entity\AcknowledgementService[]|\Cake\Datasource\ResultSetInterface saveManyOrFail(iterable $entities, $options = [])
- * @method \Statusengine3Module\Model\Entity\AcknowledgementService[]|\Cake\Datasource\ResultSetInterface|false deleteMany(iterable $entities, $options = [])
- * @method \Statusengine3Module\Model\Entity\AcknowledgementService[]|\Cake\Datasource\ResultSetInterface deleteManyOrFail(iterable $entities, $options = [])
+ * @method AcknowledgementService newEmptyEntity()
+ * @method AcknowledgementService newEntity(array $data, array $options = [])
+ * @method AcknowledgementService[] newEntities(array $data, array $options = [])
+ * @method AcknowledgementService get($primaryKey, $options = [])
+ * @method AcknowledgementService findOrCreate($search, ?callable $callback = null, $options = [])
+ * @method AcknowledgementService patchEntity(\Cake\Datasource\EntityInterface $entity, array $data, array $options = [])
+ * @method AcknowledgementService[] patchEntities(iterable $entities, array $data, array $options = [])
+ * @method AcknowledgementService|false save(\Cake\Datasource\EntityInterface $entity, $options = [])
+ * @method AcknowledgementService saveOrFail(\Cake\Datasource\EntityInterface $entity, $options = [])
+ * @method AcknowledgementService[]|\Cake\Datasource\ResultSetInterface|false saveMany(iterable $entities, $options = [])
+ * @method AcknowledgementService[]|\Cake\Datasource\ResultSetInterface saveManyOrFail(iterable $entities, $options = [])
+ * @method AcknowledgementService[]|\Cake\Datasource\ResultSetInterface|false deleteMany(iterable $entities, $options = [])
+ * @method AcknowledgementService[]|\Cake\Datasource\ResultSetInterface deleteManyOrFail(iterable $entities, $options = [])
  */
 class AcknowledgementServicesTable extends Table implements AcknowledgementServicesTableInterface {
 
@@ -164,7 +162,7 @@ class AcknowledgementServicesTable extends Table implements AcknowledgementServi
      * @return array
      */
     public function byUuids($uuids) {
-        if(empty($uuids)){
+        if (empty($uuids)) {
             return [];
         }
 
@@ -184,7 +182,7 @@ class AcknowledgementServicesTable extends Table implements AcknowledgementServi
         $acks = $query->toArray();
         $result = [];
         foreach ($acks as $ack) {
-            if(!isset($result[$ack['service_description']])) {
+            if (!isset($result[$ack['service_description']])) {
                 $result[$ack['service_description']] = $ack;
             }
         }

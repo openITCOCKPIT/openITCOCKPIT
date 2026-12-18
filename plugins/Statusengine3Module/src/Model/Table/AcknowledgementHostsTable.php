@@ -35,8 +35,6 @@ namespace Statusengine3Module\Model\Table;
 
 use App\Lib\Interfaces\AcknowledgementHostsTableInterface;
 use App\Lib\Traits\PaginationAndScrollIndexTrait;
-use Cake\ORM\Query;
-use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
 use itnovum\openITCOCKPIT\Core\AcknowledgedHostConditions;
@@ -46,19 +44,19 @@ use Statusengine3Module\Model\Entity\AcknowledgementHost;
 /**
  * AcknowledgementHostsTable Model
  *
- * @method \Statusengine3Module\Model\Entity\AcknowledgementHost newEmptyEntity()
- * @method \Statusengine3Module\Model\Entity\AcknowledgementHost newEntity(array $data, array $options = [])
- * @method \Statusengine3Module\Model\Entity\AcknowledgementHost[] newEntities(array $data, array $options = [])
- * @method \Statusengine3Module\Model\Entity\AcknowledgementHost get($primaryKey, $options = [])
- * @method \Statusengine3Module\Model\Entity\AcknowledgementHost findOrCreate($search, ?callable $callback = null, $options = [])
- * @method \Statusengine3Module\Model\Entity\AcknowledgementHost patchEntity(\Cake\Datasource\EntityInterface $entity, array $data, array $options = [])
- * @method \Statusengine3Module\Model\Entity\AcknowledgementHost[] patchEntities(iterable $entities, array $data, array $options = [])
- * @method \Statusengine3Module\Model\Entity\AcknowledgementHost|false save(\Cake\Datasource\EntityInterface $entity, $options = [])
- * @method \Statusengine3Module\Model\Entity\AcknowledgementHost saveOrFail(\Cake\Datasource\EntityInterface $entity, $options = [])
- * @method \Statusengine3Module\Model\Entity\AcknowledgementHost[]|\Cake\Datasource\ResultSetInterface|false saveMany(iterable $entities, $options = [])
- * @method \Statusengine3Module\Model\Entity\AcknowledgementHost[]|\Cake\Datasource\ResultSetInterface saveManyOrFail(iterable $entities, $options = [])
- * @method \Statusengine3Module\Model\Entity\AcknowledgementHost[]|\Cake\Datasource\ResultSetInterface|false deleteMany(iterable $entities, $options = [])
- * @method \Statusengine3Module\Model\Entity\AcknowledgementHost[]|\Cake\Datasource\ResultSetInterface deleteManyOrFail(iterable $entities, $options = [])
+ * @method AcknowledgementHost newEmptyEntity()
+ * @method AcknowledgementHost newEntity(array $data, array $options = [])
+ * @method AcknowledgementHost[] newEntities(array $data, array $options = [])
+ * @method AcknowledgementHost get($primaryKey, $options = [])
+ * @method AcknowledgementHost findOrCreate($search, ?callable $callback = null, $options = [])
+ * @method AcknowledgementHost patchEntity(\Cake\Datasource\EntityInterface $entity, array $data, array $options = [])
+ * @method AcknowledgementHost[] patchEntities(iterable $entities, array $data, array $options = [])
+ * @method AcknowledgementHost|false save(\Cake\Datasource\EntityInterface $entity, $options = [])
+ * @method AcknowledgementHost saveOrFail(\Cake\Datasource\EntityInterface $entity, $options = [])
+ * @method AcknowledgementHost[]|\Cake\Datasource\ResultSetInterface|false saveMany(iterable $entities, $options = [])
+ * @method AcknowledgementHost[]|\Cake\Datasource\ResultSetInterface saveManyOrFail(iterable $entities, $options = [])
+ * @method AcknowledgementHost[]|\Cake\Datasource\ResultSetInterface|false deleteMany(iterable $entities, $options = [])
+ * @method AcknowledgementHost[]|\Cake\Datasource\ResultSetInterface deleteManyOrFail(iterable $entities, $options = [])
  */
 class AcknowledgementHostsTable extends Table implements AcknowledgementHostsTableInterface {
 
@@ -163,7 +161,7 @@ class AcknowledgementHostsTable extends Table implements AcknowledgementHostsTab
      * @return array
      */
     public function byUuids($uuids) {
-        if(empty($uuids)){
+        if (empty($uuids)) {
             return [];
         }
 
@@ -184,7 +182,7 @@ class AcknowledgementHostsTable extends Table implements AcknowledgementHostsTab
 
         $result = [];
         foreach ($acks as $ack) {
-            if(!isset($result[$ack['hostname']])) {
+            if (!isset($result[$ack['hostname']])) {
                 $result[$ack['hostname']] = $ack;
             }
         }

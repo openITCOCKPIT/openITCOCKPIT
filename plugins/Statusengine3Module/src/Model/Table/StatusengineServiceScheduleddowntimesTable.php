@@ -38,23 +38,24 @@ use App\Model\Entity\Systemdowntime;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
+use Statusengine3Module\Model\Entity\StatusengineServiceScheduleddowntime;
 
 /**
  * StatusengineServiceScheduleddowntimes Mode
  *
- * @method \Statusengine3Module\Model\Entity\StatusengineServiceScheduleddowntime newEmptyEntity()
- * @method \Statusengine3Module\Model\Entity\StatusengineServiceScheduleddowntime newEntity(array $data, array $options = [])
- * @method \Statusengine3Module\Model\Entity\StatusengineServiceScheduleddowntime[] newEntities(array $data, array $options = [])
- * @method \Statusengine3Module\Model\Entity\StatusengineServiceScheduleddowntime get($primaryKey, $options = [])
- * @method \Statusengine3Module\Model\Entity\StatusengineServiceScheduleddowntime findOrCreate($search, ?callable $callback = null, $options = [])
- * @method \Statusengine3Module\Model\Entity\StatusengineServiceScheduleddowntime patchEntity(\Cake\Datasource\EntityInterface $entity, array $data, array $options = [])
- * @method \Statusengine3Module\Model\Entity\StatusengineServiceScheduleddowntime[] patchEntities(iterable $entities, array $data, array $options = [])
- * @method \Statusengine3Module\Model\Entity\StatusengineServiceScheduleddowntime|false save(\Cake\Datasource\EntityInterface $entity, $options = [])
- * @method \Statusengine3Module\Model\Entity\StatusengineServiceScheduleddowntime saveOrFail(\Cake\Datasource\EntityInterface $entity, $options = [])
- * @method \Statusengine3Module\Model\Entity\StatusengineServiceScheduleddowntime[]|\Cake\Datasource\ResultSetInterface|false saveMany(iterable $entities, $options = [])
- * @method \Statusengine3Module\Model\Entity\StatusengineServiceScheduleddowntime[]|\Cake\Datasource\ResultSetInterface saveManyOrFail(iterable $entities, $options = [])
- * @method \Statusengine3Module\Model\Entity\StatusengineServiceScheduleddowntime[]|\Cake\Datasource\ResultSetInterface|false deleteMany(iterable $entities, $options = [])
- * @method \Statusengine3Module\Model\Entity\StatusengineServiceScheduleddowntime[]|\Cake\Datasource\ResultSetInterface deleteManyOrFail(iterable $entities, $options = [])
+ * @method StatusengineServiceScheduleddowntime newEmptyEntity()
+ * @method StatusengineServiceScheduleddowntime newEntity(array $data, array $options = [])
+ * @method StatusengineServiceScheduleddowntime[] newEntities(array $data, array $options = [])
+ * @method StatusengineServiceScheduleddowntime get($primaryKey, $options = [])
+ * @method StatusengineServiceScheduleddowntime findOrCreate($search, ?callable $callback = null, $options = [])
+ * @method StatusengineServiceScheduleddowntime patchEntity(\Cake\Datasource\EntityInterface $entity, array $data, array $options = [])
+ * @method StatusengineServiceScheduleddowntime[] patchEntities(iterable $entities, array $data, array $options = [])
+ * @method StatusengineServiceScheduleddowntime|false save(\Cake\Datasource\EntityInterface $entity, $options = [])
+ * @method StatusengineServiceScheduleddowntime saveOrFail(\Cake\Datasource\EntityInterface $entity, $options = [])
+ * @method StatusengineServiceScheduleddowntime[]|\Cake\Datasource\ResultSetInterface|false saveMany(iterable $entities, $options = [])
+ * @method StatusengineServiceScheduleddowntime[]|\Cake\Datasource\ResultSetInterface saveManyOrFail(iterable $entities, $options = [])
+ * @method StatusengineServiceScheduleddowntime[]|\Cake\Datasource\ResultSetInterface|false deleteMany(iterable $entities, $options = [])
+ * @method StatusengineServiceScheduleddowntime[]|\Cake\Datasource\ResultSetInterface deleteManyOrFail(iterable $entities, $options = [])
  */
 class StatusengineServiceScheduleddowntimesTable extends Table implements ScheduleddowntimesServicesTableInterface {
     /**

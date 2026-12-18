@@ -27,7 +27,7 @@ declare(strict_types=1);
 
 namespace App\Model\Table;
 
-use Cake\ORM\Query;
+use Cake\ORM\Association\BelongsTo;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
@@ -35,7 +35,7 @@ use Cake\Validation\Validator;
 /**
  * HostOutages Model
  *
- * @property \App\Model\Table\HostsTable&\Cake\ORM\Association\BelongsTo $Hosts
+ * @property HostsTable&BelongsTo $Hosts
  *
  * @method \App\Model\Entity\HostOutage newEmptyEntity()
  * @method \App\Model\Entity\HostOutage newEntity(array $data, array $options = [])

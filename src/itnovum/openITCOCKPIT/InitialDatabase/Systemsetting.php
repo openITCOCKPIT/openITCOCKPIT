@@ -214,14 +214,14 @@ class Systemsetting extends Importer {
                 'created'  => '2020-01-29 09:28:17',
                 'modified' => '2020-01-29 09:28:17'
             ],
-            (int)20  => [
-                'key'      => 'MONITORING.STATUS_DAT',
-                'value'    => '/opt/openitc/nagios/var/status.dat',
-                'info'     => 'Path to the status.dat of the monitoring system',
-                'section'  => 'MONITORING',
-                'created'  => '2020-01-29 09:28:17',
-                'modified' => '2020-01-29 09:28:17'
-            ],
+            //(int)20  => [
+            //    'key'      => 'MONITORING.STATUS_DAT',
+            //    'value'    => '/opt/openitc/nagios/var/status.dat',
+            //    'info'     => 'Path to the status.dat of the monitoring system',
+            //    'section'  => 'MONITORING',
+            //    'created'  => '2020-01-29 09:28:17',
+            //    'modified' => '2020-01-29 09:28:17'
+            //],
             (int)21  => [
                 'key'      => 'MONITORING.FRESHNESS_THRESHOLD_ADDITION',
                 'value'    => '300',
@@ -918,7 +918,7 @@ class Systemsetting extends Importer {
                 'created'  => '2026-02-12 09:28:17',
                 'modified' => '2026-02-12 09:28:17'
             ],
-            (int)108  => [
+            (int)108 => [
                 'key'      => 'SYSTEM_HEALTH.DISK.EXCLUDE_REGEX',
                 'value'    => '',
                 'info'     => 'Regular expression to exclude specific disks or mount points from System Health checks (e.g. /var/lib/docker or /var/lib/docker|overlay).',
@@ -926,7 +926,7 @@ class Systemsetting extends Importer {
                 'created'  => '2026-10-06 09:28:17',
                 'modified' => '2026-10-06 09:28:17'
             ],
-            (int)109  => [
+            (int)109 => [
                 'key'      => 'SYSTEM_HEALTH.SATELLITES_THRESHOLD_CPU_LOAD_WARNING_IN_PERCENT',
                 'value'    => '75',
                 'info'     => 'Warning threshold for the CPU load in percent for all Satellites system health monitoring, Defaults to 75',
@@ -934,7 +934,7 @@ class Systemsetting extends Importer {
                 'created'  => '2026-10-12 11:00:00',
                 'modified' => '2026-10-12 11:00:00'
             ],
-            (int)110  => [
+            (int)110 => [
                 'key'      => 'SYSTEM_HEALTH.SATELLITES_THRESHOLD_CPU_LOAD_CRITICAL_IN_PERCENT',
                 'value'    => '90',
                 'info'     => 'Critical threshold for the CPU load in percent for all Satellites system health monitoring, Defaults to 90',
@@ -942,7 +942,7 @@ class Systemsetting extends Importer {
                 'created'  => '2026-10-12 11:00:00',
                 'modified' => '2026-10-12 11:00:00'
             ],
-            (int)111  => [
+            (int)111 => [
                 'key'      => 'SYSTEM_HEALTH.SATELLITES_THRESHOLD_RAM_WARNING_IN_PERCENT',
                 'value'    => '75',
                 'info'     => 'Warning threshold for the Ram load in percent for all Satellites system health monitoring, Defaults to 75',
@@ -950,7 +950,7 @@ class Systemsetting extends Importer {
                 'created'  => '2026-10-12 16:00:00',
                 'modified' => '2026-10-12 16:00:00'
             ],
-            (int)112  => [
+            (int)112 => [
                 'key'      => 'SYSTEM_HEALTH.SATELLITES_THRESHOLD_RAM_CRITICAL_IN_PERCENT',
                 'value'    => '90',
                 'info'     => 'Critical threshold for the Ram load in percent for all Satellites system health monitoring, Defaults to 90',
@@ -958,7 +958,7 @@ class Systemsetting extends Importer {
                 'created'  => '2026-10-12 16:00:00',
                 'modified' => '2026-10-12 16:00:00'
             ],
-            (int)113  => [
+            (int)113 => [
                 'key'      => 'SYSTEM_HEALTH.SATELLITES_THRESHOLD_SWAP_WARNING_IN_PERCENT',
                 'value'    => '75',
                 'info'     => 'Warning threshold for the SWAP load in percent for all Satellites system health monitoring, Defaults to 75',
@@ -966,7 +966,7 @@ class Systemsetting extends Importer {
                 'created'  => '2026-10-12 16:00:00',
                 'modified' => '2026-10-12 16:00:00'
             ],
-            (int)114  => [
+            (int)114 => [
                 'key'      => 'SYSTEM_HEALTH.SATELLITES_THRESHOLD_SWAP_CRITICAL_IN_PERCENT',
                 'value'    => '90',
                 'info'     => 'Critical threshold for the SWAP load in percent for all Satellites system health monitoring, Defaults to 90',
@@ -974,7 +974,7 @@ class Systemsetting extends Importer {
                 'created'  => '2026-10-12 16:00:00',
                 'modified' => '2026-10-12 16:00:00'
             ],
-            (int)115  => [
+            (int)115 => [
                 'key'      => 'SYSTEM_HEALTH.SATELLITES_THRESHOLD_DISK_WARNING_IN_PERCENT',
                 'value'    => '75',
                 'info'     => 'Warning threshold for the DISK load in percent for all Satellites system health monitoring, Defaults to 75',
@@ -982,7 +982,7 @@ class Systemsetting extends Importer {
                 'created'  => '2026-10-12 16:00:00',
                 'modified' => '2026-10-12 16:00:00'
             ],
-            (int)116  => [
+            (int)116 => [
                 'key'      => 'SYSTEM_HEALTH.SATELLITES_THRESHOLD_DISK_CRITICAL_IN_PERCENT',
                 'value'    => '90',
                 'info'     => 'Critical threshold for the DISK load in percent for all Satellites system health monitoring, Defaults to 90',
@@ -990,7 +990,7 @@ class Systemsetting extends Importer {
                 'created'  => '2026-10-12 16:00:00',
                 'modified' => '2026-10-12 16:00:00'
             ],
-            (int)117  => [
+            (int)117 => [
                 'key'      => 'SYSTEM_HEALTH.SATELLITES_THRESHOLD_DISK_EXCLUDE_REGEX',
                 'value'    => '',
                 'info'     => 'Regular expression to exclude specific disks or mount points from System Health checks, ex. vad1|vad2',
